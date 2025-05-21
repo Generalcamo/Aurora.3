@@ -115161,7 +115161,7 @@
 	pixel_x = 9;
 	pixel_y = 8
 	},
-/obj/item/reagent_containers/food/drinks/takeaway_cup_idris,
+/obj/item/reagent_containers/food/drinks/takeaway_cup/idris,
 /obj/item/reagent_containers/food/drinks/drinkingglass/newglass/coffeecup/idris{
 	pixel_x = 9;
 	pixel_y = 2
@@ -115170,11 +115170,11 @@
 	pixel_x = 9;
 	pixel_y = -4
 	},
-/obj/item/reagent_containers/food/drinks/takeaway_cup_idris,
-/obj/item/reagent_containers/food/drinks/takeaway_cup_idris{
+/obj/item/reagent_containers/food/drinks/takeaway_cup/idris,
+/obj/item/reagent_containers/food/drinks/takeaway_cup/idris{
 	pixel_x = -7
 	},
-/obj/item/reagent_containers/food/drinks/takeaway_cup_idris{
+/obj/item/reagent_containers/food/drinks/takeaway_cup/idris{
 	pixel_x = -7
 	},
 /obj/effect/floor_decal/spline/fancy/wood{
