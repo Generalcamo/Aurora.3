@@ -25,7 +25,8 @@
 		/obj/item/reagent_containers/food/drinks/drinkingglass/newglass/carafe = 10,
 		/obj/item/reagent_containers/glass/beaker/pitcher = 10,
 		/obj/item/reagent_containers/food/drinks/drinkingglass/newglass/coffeecup = 10,
-		/obj/item/reagent_containers/food/drinks/takeaway_cup_idris = 10,
+		/obj/item/reagent_containers/food/drinks/takeaway_cup/idris = 10,
+		/obj/item/reagent_containers/food/drinks/takeaway_cup/nanotrasen = 10,
 		/obj/item/clothing/accessory/apron/chef = 6,
 		/obj/item/clothing/suit/chef_jacket = 6,
 		/obj/item/material/kitchen/rollingpin = 6,
@@ -72,7 +73,8 @@
 		/obj/item/reagent_containers/food/drinks/drinkingglass/newglass/carafe = 10,
 		/obj/item/reagent_containers/glass/beaker/pitcher = 10,
 		/obj/item/reagent_containers/food/drinks/drinkingglass/newglass/coffeecup = 10,
-		/obj/item/reagent_containers/food/drinks/takeaway_cup_idris = 20,
+		/obj/item/reagent_containers/food/drinks/takeaway_cup/idris = 20,
+		/obj/item/reagent_containers/food/drinks/takeaway_cup/nanotrasen = 20,
 	)
 
 /obj/structure/machinery/vending/dinnerware/metal
@@ -87,7 +89,8 @@
 		/obj/item/reagent_containers/food/drinks/drinkingglass/newglass/carafe = 10,
 		/obj/item/reagent_containers/glass/beaker/pitcher = 10,
 		/obj/item/reagent_containers/food/drinks/drinkingglass/newglass/coffeecup = 10,
-		/obj/item/reagent_containers/food/drinks/takeaway_cup_idris = 20,
+		/obj/item/reagent_containers/food/drinks/takeaway_cup/idris = 20,
+		/obj/item/reagent_containers/food/drinks/takeaway_cup/nanotrasen = 20,
 	)
 
 /obj/structure/machinery/vending/dinnerware/bar
@@ -98,7 +101,8 @@
 		/obj/item/reagent_containers/food/drinks/drinkingglass = 40,
 		/obj/item/reagent_containers/food/drinks/drinkingglass/newglass/carafe = 20,
 		/obj/item/reagent_containers/food/drinks/drinkingglass/newglass/coffeecup = 20,
-		/obj/item/reagent_containers/food/drinks/takeaway_cup_idris = 20,
+		/obj/item/reagent_containers/food/drinks/takeaway_cup/idris = 20,
+		/obj/item/reagent_containers/food/drinks/takeaway_cup/nanotrasen = 20,
 		/obj/item/reagent_containers/food/drinks/drinkingglass/newglass/pint = 20,
 		/obj/item/reagent_containers/food/drinks/drinkingglass/newglass/square = 20,
 		/obj/item/reagent_containers/food/drinks/drinkingglass/newglass/mug = 20,

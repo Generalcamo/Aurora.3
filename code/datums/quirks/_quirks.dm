@@ -266,6 +266,16 @@
 /singleton/quirk/hemophilia/major/get_unavailable_reason(datum/preferences/preferences)
 	return "Cannot be combined with Scarred Organ: Heart, Will To Die, or Pathetic."
 
+/singleton/quirk/phenylketonuria
+	slot_cost = 0
+	name = "Phenylketonuria"
+	description = "You are unable to properly metabolize phenylalanine, a common amino acid."
+	legacy_names = list("Phenylketonuria")
+
+/singleton/quirk/phenylketonuria/on_spawn(mob/living/carbon/human/character, selection)
+	..()
+	ADD_TRAIT(character, TRAIT_DISABILITY_PHENYLKETONURIA, DISABILITY_TRAIT)
+
 ABSTRACT_TYPE(/singleton/quirk/organ_scarring)
 	name = "Organ Scarring"
 	slot_cost = 0
