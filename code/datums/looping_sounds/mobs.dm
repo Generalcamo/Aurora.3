@@ -4,3 +4,4 @@
 	mid_length = 30
 	volume = 50
 	extra_range = SHORT_RANGE_SOUND_EXTRARANGE
+	use_sound_tokens = TRUE

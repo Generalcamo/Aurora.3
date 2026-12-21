@@ -135,8 +135,6 @@
 		src.eye_blind = FALSE
 		src.blinded = TRUE
 
-	if(src.ear_deaf > 0)
-		src.ear_deaf = FALSE
 	if(src.ear_damage < 25)
 		src.ear_damage = FALSE
 
@@ -148,7 +146,9 @@
 	if(src.sdisabilities & BLIND)
 		src.blinded = TRUE
 	if(src.sdisabilities & DEAF)
-		src.ear_deaf = TRUE
+		set_ear_deaf(TRUE)
+	else if(ear_deaf > 0)
+		set_ear_deaf(FALSE)
 
 	if(src.eye_blurry > 0)
 		src.eye_blurry = FALSE

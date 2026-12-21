@@ -36,6 +36,7 @@
  * * pressure_affected - Whether or not difference in pressure affects the sound (E.g. if you can hear in space).
  * * ignore_walls - Whether or not the sound can pass through walls.
  * * falloff_distance - Distance at which falloff begins. Sound is at peak volume (in regards to falloff) aslong as it is in this range.
+ * * min_volume - Volume at the edge of the sound's range before pressure and volume preferences.
  *
  * Aurora snowflake parameters:
  *
@@ -43,7 +44,7 @@
  * * required_asfx_toggles - What toggles are required to be on on the client, for the sound to play
  * * volume_channel - The client preference volume channel to apply to the sound
  */
-/proc/playsound(atom/source, soundin, vol as num, vary, extrarange as num, falloff_exponent = SOUND_FALLOFF_EXPONENT, frequency = null, channel = 0, pressure_affected = TRUE, ignore_walls = TRUE, falloff_distance = SOUND_DEFAULT_FALLOFF_DISTANCE, use_reverb = TRUE, required_preferences, required_asfx_toggles, volume_channel)
+/proc/playsound(atom/source, soundin, vol as num, vary, extrarange as num, falloff_exponent = SOUND_FALLOFF_EXPONENT, frequency = null, channel = 0, pressure_affected = TRUE, ignore_walls = TRUE, falloff_distance = SOUND_DEFAULT_FALLOFF_DISTANCE, use_reverb = TRUE, required_preferences, required_asfx_toggles, volume_channel, min_volume = 3)
 	if(isarea(source))
 		CRASH("playsound(): source is an area")
 
@@ -107,12 +108,13 @@
 			listeners += get_hearers_in_view(maxdistance, below_turf)
 
 	for(var/mob/listening_mob in listeners | dead_players_by_zlevel[source_z])//observers always hear through walls
-		if(get_dist(listening_mob, turf_source) <= maxdistance)
+		var/turf/listener_turf = get_turf(listening_mob)
+		if(listener_turf && get_dist_euclidian(listener_turf, turf_source) <= maxdistance)
 			//Aurora snowflake, if we don't ignore the walls, account for wall-like obstacles to dampen the sound
 			if(ignore_walls)
-				listening_mob.playsound_local(turf_source, soundin, vol, vary, frequency, falloff_exponent, channel, pressure_affected, S, maxdistance, falloff_distance, 1, use_reverb, volume_channel)
+				listening_mob.playsound_local(turf_source, soundin, vol, vary, frequency, falloff_exponent, channel, pressure_affected, S, maxdistance, falloff_distance, 1, use_reverb, volume_channel, min_volume)
 			else
-				adjust_sound_based_on_path_obstacles(listening_mob, turf_source, soundin, vol, vary, frequency, falloff_exponent, channel, pressure_affected, S, maxdistance, falloff_distance, use_reverb, volume_channel)
+				adjust_sound_based_on_path_obstacles(listening_mob, turf_source, soundin, vol, vary, frequency, falloff_exponent, channel, pressure_affected, S, maxdistance, falloff_distance, use_reverb, volume_channel, min_volume)
 
 			. += listening_mob
 
@@ -123,35 +125,40 @@
  *
  * Use this to tweak what happens with the sound along the path from the emitter to the receiver of said sound
  */
-/proc/adjust_sound_based_on_path_obstacles(mob/listening_mob, turf/turf_source, soundin, vol, vary, frequency, falloff_exponent, channel, pressure_affected, S, maxdistance, falloff_distance, use_reverb, volume_channel)
-	var/turf/inbetween_turf = get_turf(listening_mob)
+/proc/adjust_sound_based_on_path_obstacles(mob/listening_mob, turf/turf_source, soundin, vol, vary, frequency, falloff_exponent, channel, pressure_affected, S, maxdistance, falloff_distance, use_reverb, volume_channel, min_volume)
+	var/volume_multiplier = get_sound_path_volume_multiplier(get_turf(listening_mob), turf_source)
+	listening_mob.playsound_local(turf_source, soundin, vol * volume_multiplier, vary, frequency, falloff_exponent, channel, pressure_affected, S, maxdistance, falloff_distance, 1, use_reverb, volume_channel, min_volume * volume_multiplier)
 
-	for(var/step_counter in 1 to get_dist(listening_mob, turf_source))
+/// Returns the volume multiplier for obstacles along the path between the listener and source.
+/proc/get_sound_path_volume_multiplier(turf/inbetween_turf, turf/turf_source)
+	var/volume_multiplier = 1
+
+	for(var/step_counter in 1 to get_dist(inbetween_turf, turf_source))
 		inbetween_turf = get_step_towards(inbetween_turf, turf_source)
 
 		if(istype(inbetween_turf, /turf/simulated/wall))
-			vol *= 0.6
+			volume_multiplier *= 0.6
 
 		if(locate(/obj/structure/machinery/door) in inbetween_turf)
-			vol *= 0.7
+			volume_multiplier *= 0.7
 
 		if(locate(/obj/structure/window) in inbetween_turf)
-			vol *= 0.75
+			volume_multiplier *= 0.75
 
-		//If we're at or below zero, no point continuing, no sound
-		if(vol <= 0)
-			return
-
-	listening_mob.playsound_local(turf_source, soundin, vol, vary, frequency, falloff_exponent, channel, pressure_affected, S, maxdistance, falloff_distance, 1, use_reverb, volume_channel)
+	return volume_multiplier
 
 
-/mob/proc/playsound_local(turf/turf_source, soundin, vol as num, vary, frequency, falloff_exponent = SOUND_FALLOFF_EXPONENT, channel = 0, pressure_affected = TRUE, sound/sound_to_use, max_distance, falloff_distance = SOUND_DEFAULT_FALLOFF_DISTANCE, distance_multiplier = 1, use_reverb = TRUE, volume_channel)
+/// Plays a sound for this mob. For a ranged sound, min_volume is its volume at max_distance before pressure and volume preferences.
+/mob/proc/playsound_local(turf/turf_source, soundin, vol as num, vary, frequency, falloff_exponent = SOUND_FALLOFF_EXPONENT, channel = 0, pressure_affected = TRUE, sound/sound_to_use, max_distance, falloff_distance = SOUND_DEFAULT_FALLOFF_DISTANCE, distance_multiplier = 1, use_reverb = TRUE, volume_channel, min_volume = 5)
 	if(!client || !can_hear())
 		return
 
 	if (client.prefs)
 		switch (volume_channel)
-			if (SOUND_VOLUME_CHANNEL_LOOPING) vol *= client.prefs.looping_sound_volume / 100
+			if (SOUND_VOLUME_CHANNEL_LOOPING)
+				var/volume_multiplier = client.prefs.looping_sound_volume / 100
+				vol *= volume_multiplier
+				min_volume *= volume_multiplier
 
 	if(!sound_to_use)
 		sound_to_use = sound(get_sfx(soundin))
@@ -168,13 +175,18 @@
 
 	if(isturf(turf_source))
 		var/turf/turf_loc = get_turf(src)
+		if(!turf_loc)
+			return
 
 		//sound volume falloff with distance
-		var/distance = get_dist(turf_loc, turf_source) * distance_multiplier
+		var/distance = get_dist_euclidian(turf_loc, turf_source) * distance_multiplier
 
-		if(max_distance) //If theres no max_distance we're not a 3D sound, so no falloff.
-			sound_to_use.volume -= (max(distance - falloff_distance, 0) ** (1 / falloff_exponent)) / ((max(max_distance, distance) - falloff_distance) ** (1 / falloff_exponent)) * sound_to_use.volume
-			//https://www.desmos.com/calculator/sqdfl8ipgf
+		if(max_distance && distance > max_distance)
+			return
+
+		if(max_distance && distance > falloff_distance)
+			var/falloff_ratio = CALCULATE_SOUND_VOLUME_RATIO(vol, distance, max_distance, falloff_distance, falloff_exponent)
+			sound_to_use.volume -= falloff_ratio * max(vol - max(min_volume, 0), 0)
 
 		if(pressure_affected)
 			//Atmosphere affects sound
@@ -221,6 +233,7 @@
 			sound_to_use.echo[4] = 0 //RoomHF setting, 0 means normal reverb.
 
 	SEND_SOUND(src, sound_to_use)
+	return TRUE
 
 /proc/sound_to_playing_players(soundin, volume = 100, vary = FALSE, frequency = 0, channel = 0, pressure_affected = FALSE, sound/S)
 	if(!S)
@@ -241,6 +254,16 @@
 
 /proc/get_rand_frequency()
 	return rand(32000, 55000) //Frequency stuff only works with 45kbps oggs.
+
+/**
+ * Creates a soundtoken datum (a sound that updates for movement).
+ * allowed_listeners is an optional list of mobs that are the only ones that can hear this sound ever.
+ * sound_length is the duration of the sound in deciseconds.
+ */
+/proc/playsoundtoken(atom/source, soundin, volume, range, falloff_exponent = SOUND_FALLOFF_EXPONENT, falloff_distance = SOUND_DEFAULT_FALLOFF_DISTANCE, list/allowed_listeners, sound_length)
+	if(!get_turf(source) || !soundin || volume <= 0 || range < 0 || sound_length <= 0)
+		return
+	return new /datum/sound_token(source, soundin, range, volume, falloff_exponent, falloff_distance, sound_length, allowed_listeners, delete_on_end = TRUE)
 
 /// Randomly return one of the SFX within the keyed list.
 /proc/get_sfx(soundin)

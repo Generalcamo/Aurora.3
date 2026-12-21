@@ -128,7 +128,7 @@
 	if((sdisabilities & BLIND))
 		blinded = TRUE
 	if((sdisabilities & DEAF))
-		ear_deaf = TRUE
+		set_ear_deaf(TRUE)
 
 	if(eye_blurry > 0)
 		eye_blurry--

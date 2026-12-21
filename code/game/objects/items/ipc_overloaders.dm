@@ -163,7 +163,7 @@
 			target.eye_blind = 20
 		if(6) // deafness
 			to_chat(target, SPAN_WARNING("Your audio sensors starts rebooting repeatedly!"))
-			target.ear_deaf = 20
+			target.set_ear_deaf(20)
 		if(7) // aggressive screen shaking
 			to_chat(target, SPAN_WARNING("Your balancing sensors starts rebooting repeatedly!"))
 			target.make_dizzy(1000)

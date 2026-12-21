@@ -141,6 +141,7 @@
 	return power_drawn
 
 /obj/structure/machinery/power/smes/Destroy()
+	QDEL_NULL(electrical_humming)
 	QDEL_NULL(big_spark)
 	QDEL_NULL(small_spark)
 	SSmachinery.smes_units -= src
@@ -270,12 +271,10 @@
 
 /obj/structure/machinery/power/smes/process()
 	if(!can_function())
-		if(electrical_humming && electrical_humming.loop_started)
+		if(electrical_humming?.is_active())
 			electrical_humming.stop()
 		return
-	else
-		if(electrical_humming && !electrical_humming.loop_started)
-			electrical_humming.start()
+	electrical_humming?.start()
 	if(failure_timer)	// Disabled by gridcheck.
 		failure_timer--
 		return

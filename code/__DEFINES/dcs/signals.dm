@@ -52,6 +52,9 @@
 #define COMSIG_MOB_AFTER_LOGIN "mob_after_login"
 ///from base of /mob/Logout(): ()
 #define COMSIG_MOB_LOGOUT "mob_logout"
+/// Sent when /mob/proc/set_ear_deaf changes whether the mob is deaf.
+/// Temporary until tgstation's TRAIT_DEAF is ported.
+#define COMSIG_MOB_DEAFNESS_CHANGED "mob_deafness_changed"
 /// from mob/get_status_tab_items(): (list/items)
 #define COMSIG_MOB_GET_STATUS_TAB_ITEMS "mob_get_status_tab_items"
 ///from /mob/living/carbon/human/proc/force_say(): ()

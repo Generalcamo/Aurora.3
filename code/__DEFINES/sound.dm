@@ -15,28 +15,41 @@
 #define CHANNEL_MOB_SOUNDS 1011
 #define CHANNEL_ANNOUNCEMENTS 1010
 
+//THIS SHOULD ALWAYS BE THE LOWEST ONE!
+//KEEP IT UPDATED
+#define CHANNEL_HIGHEST_AVAILABLE 1009
+
+#define MAX_INSTRUMENT_CHANNELS (128 * 6)
+
 // Client preference volume channels. These are separate from BYOND's playback channels above.
 #define SOUND_VOLUME_CHANNEL_LOOPING 1
 
+/* Calculates the volume of a sound based on distance
+ *
+ * https://www.desmos.com/calculator/ing6lxgd0m Update this when changed please
+ *
+ * Arguments:
+ * * volume: The initial volume of the sound being played
+ * * distance: How far away the sound is in tiles from the source
+ * * falloff_distance: Distance at which falloff begins. Sound is at peak volume (in regards to falloff) aslong as it is in this range.
+ * * falloff_exponent: Rate of falloff for the audio. Higher means quicker drop to low volume. Should generally be over 1 to indicate a quick dive to 0 rather than a slow dive.
+ * Returns: The max distance of a sound based on audible volume range
+ */
+#define CALCULATE_SOUND_VOLUME_RATIO(volume, distance, max_distance, falloff_distance, falloff_exponent) \
+	((max((distance) - (falloff_distance), 0) / (max((max_distance), (distance)) - (falloff_distance))) ** (1 / (falloff_exponent)))
+
 /// Default range of a sound.
-#define SOUND_RANGE 17
-#define MEDIUM_RANGE_SOUND_EXTRARANGE -5
+#define SOUND_RANGE 15
+#define MEDIUM_RANGE_SOUND_EXTRARANGE -3
 /// Default extra range for sounds considered to be quieter
-#define SHORT_RANGE_SOUND_EXTRARANGE -9
+#define SHORT_RANGE_SOUND_EXTRARANGE -7
 /// The range deducted from sound range for things that are considered silent / sneaky
-#define SILENCED_SOUND_EXTRARANGE -11
+#define SILENCED_SOUND_EXTRARANGE -10
 /// Percentage of sound's range where no falloff is applied
 /// For a normal sound this would be 1 tile of no falloff
 #define SOUND_DEFAULT_FALLOFF_DISTANCE 1
 /// The default exponent of sound falloff
 #define SOUND_FALLOFF_EXPONENT 6
-
-//THIS SHOULD ALWAYS BE THE LOWEST ONE!
-//KEEP IT UPDATED
-
-#define CHANNEL_HIGHEST_AVAILABLE 1011
-
-#define MAX_INSTRUMENT_CHANNELS (128 * 6)
 
 #define SOUND_MINIMUM_PRESSURE 10
 

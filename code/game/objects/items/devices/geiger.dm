@@ -13,7 +13,6 @@
 	var/radiation_count = 0
 	var/datum/sound_token/sound_token
 	var/geiger_volume = 0
-	var/sound_id
 	var/uses_device_cell = TRUE
 	var/datum/device_power_supply/power_supply
 	var/power_usage_per_second = 250 / (40 * 60)
@@ -35,13 +34,12 @@
 
 /obj/item/geiger/Initialize()
 	. = ..()
-	sound_id = "[type]_[sequential_id(type)]"
 	if(uses_device_cell)
 		power_supply = new(src, /obj/item/cell/device, FALSE)
 
 /obj/item/geiger/proc/update_sound(playing)
 	if(playing && !sound_token)
-		sound_token = GLOB.sound_player.PlayLoopingSound(src, sound_id, 'sound/items/geiger.ogg', volume = geiger_volume, range = 4, falloff = 3, prefer_mute = TRUE)
+		sound_token = new(src, 'sound/items/geiger.ogg', 4, geiger_volume, sound_duration = 4.329 SECONDS, repeat_sound = TRUE, engine_falloff = 3)
 	else if(!playing && sound_token)
 		QDEL_NULL(sound_token)
 

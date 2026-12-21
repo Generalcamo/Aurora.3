@@ -17,8 +17,6 @@
 	var/octave_range_min
 	var/octave_range_max
 
-	var/sound_id
-
 	var/available_channels //Alright, this basically starts as the max config value and we will decrease and increase at runtime
 
 
@@ -65,9 +63,6 @@
 	if(available_channels <= 0) //Ignore requests for new channels if we go over limit
 		return
 	available_channels -= 1
-	src.sound_id = "[type]_[sequential_id(type)]"
-
-
 	var/sound/sound_copy = sound(what)
 	sound_copy.wait = 0
 	sound_copy.repeat = 0
@@ -84,7 +79,7 @@
 
 	var/current_volume = clamp(sound_copy.volume, 0, 100)
 	sound_copy.volume = current_volume //Sanitize volume
-	var/datum/sound_token/token = new /datum/sound_token/instrument(src.player.actual_instrument, src.sound_id, sound_copy, src.player.range, FALSE, use_env, player)
+	var/datum/sound_token/token = new /datum/sound_token/instrument(player.actual_instrument, sound_copy, player.range, use_env, player)
 	var/delta_volume = player.volume / src.sustain_timer
 
 	var/tick = duration

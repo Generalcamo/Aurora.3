@@ -3,15 +3,44 @@
 	emote_message_3p = "USER burps."
 	message_type = AUDIBLE_MESSAGE
 	var/emote_sound
+	/// How long is the shared emote cooldown triggered by this emote when used intentionally?
+	var/manual_general_emote_audio_cooldown = 2 SECONDS
+	/// How long is the specific emote cooldown triggered by this emote when used intentionally?
+	var/manual_specific_emote_audio_cooldown = 5 SECONDS
+	/// How long is the shared emote cooldown triggered by this emote when forced?
+	var/forced_general_emote_audio_cooldown = 2 SECONDS
+	/// How long is the specific emote cooldown triggered by this emote when forced?
+	var/forced_specific_emote_audio_cooldown = 2 SECONDS
+	///Does this emote use sound tokens? this means it also ignores walls.
+	var/use_sound_tokens = FALSE
+	/// The duration of the emote sound in deciseconds, required for sound tokens.
+	var/emote_sound_length
 
-/singleton/emote/audible/do_extra(var/atom/user)
-	var/sound_to_play
-	if(emote_sound)
-		if(islist(emote_sound))
-			sound_to_play = pick(emote_sound)
-		else
-			sound_to_play = emote_sound
-		playsound(user.loc, sound_to_play, 50, 0, vary = FALSE)
+/singleton/emote/audible/do_extra(mob/user, atom/target, intentional = FALSE)
+	var/sound_to_play = get_emote_sound(user)
+	if(!sound_to_play)
+		return
+	if(!TIMER_COOLDOWN_FINISHED(user, FORCED_GENERAL_EMOTE_AUDIO_COOLDOWN) || !TIMER_COOLDOWN_FINISHED(user, FORCED_SPECIFIC_EMOTE_AUDIO_COOLDOWN(type)))
+		return
+	if(intentional && (!TIMER_COOLDOWN_FINISHED(user, MANUAL_GENERAL_EMOTE_AUDIO_COOLDOWN) || !TIMER_COOLDOWN_FINISHED(user, MANUAL_SPECIFIC_EMOTE_AUDIO_COOLDOWN(type))))
+		return
+
+	deltimer(TIMER_COOLDOWN_RUNNING(user, MANUAL_SPECIFIC_EMOTE_AUDIO_COOLDOWN(type)))
+	deltimer(TIMER_COOLDOWN_RUNNING(user, MANUAL_GENERAL_EMOTE_AUDIO_COOLDOWN))
+	S_TIMER_COOLDOWN_START(user, MANUAL_SPECIFIC_EMOTE_AUDIO_COOLDOWN(type), manual_specific_emote_audio_cooldown)
+	S_TIMER_COOLDOWN_START(user, MANUAL_GENERAL_EMOTE_AUDIO_COOLDOWN, manual_general_emote_audio_cooldown)
+	TIMER_COOLDOWN_START(user, FORCED_SPECIFIC_EMOTE_AUDIO_COOLDOWN(type), forced_specific_emote_audio_cooldown)
+	TIMER_COOLDOWN_START(user, FORCED_GENERAL_EMOTE_AUDIO_COOLDOWN, forced_general_emote_audio_cooldown)
+
+	if(use_sound_tokens && emote_sound_length > 0)
+		playsoundtoken(user, sound_to_play, volume = 50, range = SOUND_RANGE, sound_length = emote_sound_length)
+	else
+		playsound(user.loc, sound_to_play, 50, FALSE)
+
+/singleton/emote/audible/proc/get_emote_sound(mob/user)
+	if(islist(emote_sound))
+		return pick(emote_sound)
+	return emote_sound
 
 /singleton/emote/audible/deathgasp_alien
 	key = "deathgasp"
@@ -237,13 +266,12 @@
 			return FALSE
 	return TRUE
 
-/singleton/emote/audible/snap/do_extra(var/atom/user)
+/singleton/emote/audible/snap/get_emote_sound(mob/user)
 	if(ishuman(user))
 		var/mob/living/carbon/human/human = user
 		var/obj/item/organ/external/active_hand = human.get_active_held_item_slot() ? human.get_active_hand_organ() : null
 		if(active_hand && BP_IS_ROBOTIC(active_hand) && !(active_hand.status & ORGAN_LIFELIKE))
-			playsound(user.loc, 'sound/effects/prosthetic_fingersnap.ogg', 50, 0, vary = FALSE)
-			return
+			return 'sound/effects/prosthetic_fingersnap.ogg'
 	return ..()
 
 /singleton/emote/audible/roar

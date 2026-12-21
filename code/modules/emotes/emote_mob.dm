@@ -18,7 +18,7 @@
 
 	custom_emote(m_type = VISIBLE_MESSAGE, message = sanitize(input(src,"Choose an emote to display.") as text|null))
 
-/mob/proc/emote(var/act, var/m_type, var/message)
+/mob/proc/emote(var/act, var/m_type, var/message, intentional = FALSE)
 	// s-s-snowflake
 	if((src.stat == DEAD || src.status_flags & FAKEDEATH) && act != "deathgasp")
 		return
@@ -44,7 +44,7 @@
 		audible_message("<b>\The [src]</b> makes a muffled sound.", audible_message_flags = LOCAL_MESSAGE)
 		return
 	else
-		use_emote.do_emote(src, message)
+		use_emote.do_emote(src, message, intentional)
 
 	for (var/obj/item/implant/I in src)
 		if (I.implanted)
@@ -91,7 +91,7 @@
 				else
 					m_type = AUDIBLE_MESSAGE
 			return custom_emote(m_type, message)
-	return emote(act)
+	return emote(act, null, null, usr == src)
 
 /mob/proc/format_emote(var/emoter = null, var/message = null)
 	var/pretext

@@ -15,7 +15,7 @@
 	/// Range at which the sound plays to players
 	var/sound_range = 7
 	/// The sound token being played.
-	var/token = null
+	var/datum/sound_token/token
 	/// Volume to play at.
 	var/volume = 20
 
@@ -71,7 +71,7 @@
 	StopPlaying()
 	if(!selection)
 		return
-	token = GLOB.sound_player.PlayLoopingSound(parent, src, selection.song_path, volume, sound_range, 1, prefer_mute = TRUE, sound_type = ASFX_MUSIC)
+	token = new(parent, selection.song_path, sound_range, volume, sound_duration = selection.song_length, repeat_sound = TRUE, sound_type = ASFX_MUSIC, engine_falloff = 1)
 	playing = TRUE
 
 /**

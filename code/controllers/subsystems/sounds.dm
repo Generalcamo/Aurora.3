@@ -9,15 +9,15 @@ SUBSYSTEM_DEF(sounds)
 	var/static/random_channels_min = 50
 
 	// Hey uh these two needs to be initialized fast because the whole "things get deleted before init" thing.
-	/// Assoc list, `"[channel]" =` either the datum using it or TRUE for an unsafe-reserved (datumless reservation) channel
-	var/list/using_channels
+	/// Channel number = the datum using it or the datumless reservation key.
+	var/alist/using_channels
 	/// Assoc list datum = list(channel1, channel2, ...) for what channels something reserved.
-	var/list/using_channels_by_datum
+	var/alist/using_channels_by_datum
 	// Special datastructure for fast channel management
 	/// List of all channels as numbers
 	var/list/channel_list
-	/// Associative list of all reserved channels associated to their position. `"[channel_number]" =` index as number
-	var/list/reserved_channels
+	/// Channel number = its index in channel_list.
+	var/alist/reserved_channels
 	/// lower iteration position - Incremented and looped to get "random" sound channels for normal sounds. The channel at this index is returned when asking for a random channel.
 	var/channel_random_low
 	/// higher reserve position - decremented and incremented to reserve sound channels, anything above this is reserved. The channel at this index is the highest unreserved channel.
@@ -32,7 +32,7 @@ SUBSYSTEM_DEF(sounds)
 	* v = singleton sound_effect datum ref
 	* initialized in SSsounds init
 	*/
-	var/list/sfx_datum_by_key
+	var/alist/sfx_datum_by_key
 
 /datum/controller/subsystem/sounds/Initialize()
 	setup_available_channels()
@@ -52,9 +52,9 @@ SUBSYSTEM_DEF(sounds)
 
 /datum/controller/subsystem/sounds/proc/setup_available_channels()
 	channel_list = list()
-	reserved_channels = list()
-	using_channels = list()
-	using_channels_by_datum = list()
+	reserved_channels = alist()
+	using_channels = alist()
+	using_channels_by_datum = alist()
 	for(var/i in 1 to using_channels_max)
 		channel_list += i
 	channel_random_low = 1
@@ -82,9 +82,8 @@ SUBSYSTEM_DEF(sounds)
 
 /// Removes a channel from using list.
 /datum/controller/subsystem/sounds/proc/free_sound_channel(channel)
-	var/text_channel = num2text(channel)
-	var/using = using_channels[text_channel]
-	using_channels -= text_channel
+	var/using = using_channels[channel]
+	using_channels -= channel
 	if(using != TRUE) // datum channel
 		using_channels_by_datum[using] -= channel
 		if(!length(using_channels_by_datum[using]))
@@ -97,7 +96,7 @@ SUBSYSTEM_DEF(sounds)
 	if(!L)
 		return
 	for(var/channel in L)
-		using_channels -= num2text(channel)
+		using_channels -= channel
 		free_channel(channel)
 	using_channels_by_datum -= D
 
@@ -110,8 +109,7 @@ SUBSYSTEM_DEF(sounds)
 	. = reserve_channel()
 	if(!.) //oh no..
 		return FALSE
-	var/text_channel = num2text(.)
-	using_channels[text_channel] = DATUMLESS
+	using_channels[.] = DATUMLESS
 	LAZYINITLIST(using_channels_by_datum[DATUMLESS])
 	using_channels_by_datum[DATUMLESS] += .
 
@@ -122,8 +120,7 @@ SUBSYSTEM_DEF(sounds)
 	.= reserve_channel()
 	if(!.)
 		CRASH("No more sound channels can be reserved")
-	var/text_channel = num2text(.)
-	using_channels[text_channel] = D
+	using_channels[.] = D
 	LAZYINITLIST(using_channels_by_datum[D])
 	using_channels_by_datum[D] += .
 
@@ -135,7 +132,7 @@ SUBSYSTEM_DEF(sounds)
 	if(channel_reserve_high <= random_channels_min) // out of channels
 		return
 	var/channel = channel_list[channel_reserve_high]
-	reserved_channels[num2text(channel)] = channel_reserve_high--
+	reserved_channels[channel] = channel_reserve_high--
 	return channel
 
 /**
@@ -143,21 +140,20 @@ SUBSYSTEM_DEF(sounds)
  */
 /datum/controller/subsystem/sounds/proc/free_channel(number)
 	PRIVATE_PROC(TRUE)
-	var/text_channel = num2text(number)
-	var/index = reserved_channels[text_channel]
+	var/index = reserved_channels[number]
 	if(!index)
 		CRASH("Attempted to (internally) free a channel that wasn't reserved.")
-	reserved_channels -= text_channel
+	reserved_channels -= number
 	// push reserve index up, which makes it now on a channel that is reserved
 	channel_reserve_high++
 	// swap the reserved channel wtih the unreserved channel so the reserve index is now on an unoccupied channel and the freed channel is next to be used.
 	channel_list.Swap(channel_reserve_high, index)
 	// now, an existing reserved channel will likely (exception: unreserving last reserved channel) be at index
 	// get it, and update position.
-	var/text_reserved = num2text(channel_list[index])
-	if(!reserved_channels[text_reserved]) //if it isn't already reserved make sure we don't accidently mistakenly put it on reserved list!
+	var/swapped_channel = channel_list[index]
+	if(!reserved_channels[swapped_channel]) //if it isn't already reserved make sure we don't accidently mistakenly put it on reserved list!
 		return
-	reserved_channels[text_reserved] = index
+	reserved_channels[swapped_channel] = index
 
 /// Random available channel, returns text.
 /datum/controller/subsystem/sounds/proc/random_available_channel_text()
@@ -176,7 +172,7 @@ SUBSYSTEM_DEF(sounds)
 	return length(channel_list) - random_channels_min
 
 /datum/controller/subsystem/sounds/proc/init_sound_keys()
-	sfx_datum_by_key = list()
+	sfx_datum_by_key = alist()
 	for(var/datum/sound_effect/sfx as anything in subtypesof(/datum/sound_effect))
 		// this is for the assoc subtype
 		if(!isnull(sfx.key))

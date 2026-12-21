@@ -566,7 +566,7 @@ default behaviour is:
 	blinded = 0
 	eye_blind = 0
 	eye_blurry = 0
-	ear_deaf = 0
+	set_ear_deaf(0)
 	ear_damage = 0
 	heal_overall_damage(getBruteLoss(), getFireLoss())
 
@@ -905,7 +905,7 @@ default behaviour is:
 		alreadydeaf = TRUE
 
 	ear_damage = max(0, ear_damage + damage)
-	ear_deaf = max(0, ear_deaf + deaf)
+	set_ear_deaf(max(0, ear_deaf + deaf))
 
 	if(ringing && !alreadydeaf)
 		if(ear_damage >= 5)
@@ -921,7 +921,7 @@ default behaviour is:
 	if(damage >= 0)
 		ear_damage = damage
 	if(deaf >= 0)
-		ear_deaf = deaf
+		set_ear_deaf(deaf)
 
 /mob/proc/can_be_possessed_by(var/mob/abstract/ghost/observer/possessor)
 	return istype(possessor) && possessor.client

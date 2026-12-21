@@ -35,7 +35,7 @@
 		return FALSE
 	return TRUE
 
-/singleton/emote/proc/do_emote(var/atom/user, var/extra_params)
+/singleton/emote/proc/do_emote(var/atom/user, var/extra_params, intentional = FALSE)
 	if(ismob(user) && check_restraints)
 		var/mob/M = user
 		if(M.restrained())
@@ -93,9 +93,9 @@
 		else
 			M.visible_message(use_3p, use_1p, blind_message = emote_message_impaired, vision_distance = use_range, visible_message_flags = message_flags | LOCAL_MESSAGE, emote_message = use_3p)
 
-	do_extra(user, target)
+	do_extra(user, target, intentional)
 
-/singleton/emote/proc/do_extra(var/atom/user, var/atom/target)
+/singleton/emote/proc/do_extra(var/atom/user, var/atom/target, intentional = FALSE)
 	return
 
 /singleton/emote/proc/check_user(var/atom/user)

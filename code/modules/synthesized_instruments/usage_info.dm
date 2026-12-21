@@ -15,10 +15,11 @@
 		ui.open()
 
 /datum/instrument_ui/usage_info/ui_data(mob/user)
+	var/max_channels = SSsounds.available_channels_left()
 	return list(
-		"channels_left" = GLOB.sound_channels.available_channels.stack.len,
+		"channels_left" = max_channels - length(SSsounds.reserved_channels),
 		"events_active" = src.player.event_manager.events.len,
-		"max_channels" = GLOB.sound_channels.channel_ceiling,
+		"max_channels" = max_channels,
 		"max_events" = GLOB.musical_config.max_events
 	)
 

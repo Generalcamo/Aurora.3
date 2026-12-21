@@ -84,7 +84,7 @@
 			for(var/mob/living/carbon/M in ohearers(6, T))
 				M.SetSleeping(0)
 				M.stuttering += 20
-				M.ear_deaf += 30
+				M.set_ear_deaf(M.ear_deaf + 30)
 				M.Weaken(3)
 				if(prob(30))
 					M.Stun(10)

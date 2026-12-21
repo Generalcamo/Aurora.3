@@ -10,12 +10,25 @@
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /datum/looping_sound/supermatter
-	mid_sounds = list('sound/machines/sm/loops/calm.ogg' = 1)
-	mid_length = 60
+	start_sound = 'sound/machines/sm/loops/calm_start.ogg'
+	start_length = 1.6 SECONDS
+	mid_sounds = 'sound/machines/sm/loops/calm.ogg'
+	mid_length = 4 SECONDS
+	end_sound = 'sound/machines/sm/loops/calm_end.ogg'
 	volume = 40
 	ignore_walls = FALSE
 	falloff_distance = 4
-	vary = TRUE
+	use_sound_tokens = TRUE
+
+/// Updates the active loop when the crystal begins or stops delaminating.
+/datum/looping_sound/supermatter/proc/update_delamination_sound(delaminating)
+	var/next_sound = delaminating ? 'sound/machines/sm/loops/delamming.ogg' : initial(mid_sounds)
+	if(next_sound != mid_sounds)
+		mid_sounds = next_sound
+		if(native_repeat_active)
+			play(mid_sounds, repeat_sound = TRUE)
+	else if(native_repeat_active)
+		sound_token_instance?.SetVolume(volume)
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -34,6 +47,7 @@
 	mid_length = 18
 	volume = 50
 	extra_range = SHORT_RANGE_SOUND_EXTRARANGE
+	use_sound_tokens = TRUE
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -46,6 +60,7 @@
 	volume = 15
 	falloff_distance = 4
 	extra_range = SHORT_RANGE_SOUND_EXTRARANGE
+	use_sound_tokens = TRUE
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -57,6 +72,7 @@
 	end_sound = 'sound/machines/microwave/microwave-end.ogg'
 	volume = 30
 	extra_range = SHORT_RANGE_SOUND_EXTRARANGE
+	use_sound_tokens = TRUE
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -86,9 +102,12 @@
 	mid_length = 1.8 SECONDS
 	end_sound = 'sound/machines/computer/computer_end.ogg'
 	end_volume = 10
-	volume = 1
+	volume = 3
 	extra_range = SILENCED_SOUND_EXTRARANGE
 	ignore_walls = FALSE
+	falloff_exponent = 4 //Ultra quiet very fast
+	falloff_distance = 0 //Instant falloff after initial tile
+	use_sound_tokens = TRUE
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -102,11 +121,15 @@
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /datum/looping_sound/gravgen
-	mid_sounds = list('sound/machines/gravgen/gravgen_mid1.ogg' = 1, 'sound/machines/gravgen/gravgen_mid2.ogg' = 1, 'sound/machines/gravgen/gravgen_mid3.ogg' = 1, 'sound/machines/gravgen/gravgen_mid4.ogg' = 1)
-	mid_length = 1.8 SECONDS
+	start_sound = 'sound/machines/gravgen/grav_gen_start.ogg'
+	start_length = 1 SECOND
+	mid_sounds = 'sound/machines/gravgen/grav_gen_mid1.ogg'
+	mid_length = 2.4 SECONDS
+	end_sound = 'sound/machines/gravgen/grav_gen_end.ogg'
 	extra_range = MEDIUM_RANGE_SOUND_EXTRARANGE
 	volume = 20
 	ignore_walls = FALSE
+	use_sound_tokens = TRUE
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -115,6 +138,7 @@
 	mid_length = 2.4 SECONDS
 	volume = 75
 	ignore_walls = FALSE
+	use_sound_tokens = TRUE
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -175,6 +199,7 @@
 	in_order = TRUE
 	volume = 30
 	extra_range = MEDIUM_RANGE_SOUND_EXTRARANGE
+	use_sound_tokens = TRUE
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -193,6 +218,7 @@
 	mid_length = 3 SECONDS
 	end_sound = 'sound/machines/synthfab/synthfab_end.ogg'
 	volume = 75
+	use_sound_tokens = TRUE
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -211,6 +237,7 @@
 	mid_length = 3 SECONDS
 	volume = 75 // This sounds is rather quiet and needs a higher volume then anticipated for a background noise
 	ignore_walls = FALSE
+	use_sound_tokens = TRUE
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -224,3 +251,4 @@
 	end_sound = 'sound/mecha/mech-shutdown.ogg'
 	end_volume = 100
 	volume = 50
+	use_sound_tokens = TRUE

@@ -51,14 +51,12 @@
 		CRASH("Non token type passed to subscribe function.")
 	tokens += newtoken
 
-	//Tell it of what we saw prior to it spawning
-	newtoken.PrivLocateListeners()
-
-
 /datum/sound_player/proc/unsubscribe(datum/sound_token/instrument/oldtoken)
 	if(!istype(oldtoken))
 		CRASH("Non token type passed to unsubscribe function.")
 	tokens.Remove(oldtoken)
+	if(song)
+		song.available_channels += 1
 
 
 /datum/sound_player/proc/apply_modifications(sound/what, note_num, which_line, which_note) // You don't need to override this

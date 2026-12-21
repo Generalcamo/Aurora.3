@@ -144,18 +144,13 @@
 	var/shield_power_max = 100
 	var/active = FALSE
 	var/next_action
-	var/sound_token
-	var/sound_id
+	var/datum/sound_token/sound_token
 	var/shield_color = "#64a5ff"
 
 /obj/item/shield/energy/Destroy()
 	QDEL_NULL(sound_token)
 	STOP_PROCESSING(SSprocessing, src)
 	return ..()
-
-/obj/item/shield/energy/Initialize()
-	. = ..()
-	sound_id = "[sequential_id(/obj/item/shield/energy)]"
 
 /obj/item/shield/energy/get_examine_text(mob/user, distance, is_adjacent, infix, suffix, get_extended)
 	. = ..()
@@ -278,7 +273,7 @@
 	if (!active)
 		QDEL_NULL(sound_token)
 		return
-	sound_token = GLOB.sound_player.PlayLoopingSound(src, sound_id,'sound/items/shield/energy/shield-loop.ogg', 10, 4)
+	sound_token = new(src, 'sound/items/shield/energy/shield-loop.ogg', 4, 10, sound_duration = 3.007 SECONDS, repeat_sound = TRUE, engine_falloff = 1)
 
 /obj/item/shield/energy/hegemony
 	name = "hegemony barrier"

@@ -13,7 +13,6 @@
 
 	var/working_sound = 'sound/machines/sensors/sensorloop.ogg'
 	var/datum/sound_token/sound_token
-	var/sound_id
 
 	var/datum/weakref/sensor_ref
 	var/list/last_scan
@@ -77,14 +76,12 @@
 /obj/structure/machinery/computer/ship/sensors/proc/update_sound()
 	if(!working_sound)
 		return
-	if(!sound_id)
-		sound_id = "[type]_[sequential_id(/obj/structure/machinery/computer/ship/sensors)]"
 
 	var/obj/structure/machinery/shipsensors/sensors = get_sensors()
 	if(linked && sensors?.use_power && !(sensors.stat & NOPOWER))
 		var/volume = 15
 		if(!sound_token)
-			sound_token = GLOB.sound_player.PlayLoopingSound(src, sound_id, working_sound, volume = volume, range = 10, sound_type = ASFX_CONSOLE_AMBIENCE)
+			sound_token = new(src, working_sound, 10, volume, repeat_sound = TRUE, sound_type = ASFX_CONSOLE_AMBIENCE, engine_falloff = 1)
 		sound_token.SetVolume(volume)
 	else if(sound_token)
 		QDEL_NULL(sound_token)

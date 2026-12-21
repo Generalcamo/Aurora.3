@@ -33,9 +33,9 @@
 	/// The extra range of the sound in tiles, defaults to 0.
 	var/extra_range = 0
 	/// How much the sound will be affected by falloff per tile.
-	var/falloff_exponent
+	var/falloff_exponent = SOUND_FALLOFF_EXPONENT
 	/// The falloff distance of the sound,
-	var/falloff_distance
+	var/falloff_distance = SOUND_DEFAULT_FALLOFF_DISTANCE
 	/// Are the sounds affected by pressure? Defaults to TRUE.
 	var/pressure_affected = TRUE
 	/// Are the sounds subject to reverb? Defaults to TRUE.
@@ -63,6 +63,14 @@
 	var/direct
 	/// Sound channel to play on, random if not provided
 	var/sound_channel
+	///Whether this looping sound uses sound tokens. This should only be true for sounds that need to update as the source or listeners move. (Generally long or important sounds like grav-gen)
+	var/use_sound_tokens = FALSE
+	///The sound token instance for this looping sound.
+	var/datum/sound_token/sound_token_instance
+	///Opt-out of native sound repeat even if this loop would otherwise qualify for it. Relevant if you need to know timings about when the loop ends for example.
+	var/never_native_repeat = FALSE
+	///Whether we're currently using native sound.repeat instead of re-firing on the SSsound_loops timer.
+	var/native_repeat_active = FALSE
 
 /datum/looping_sound/New(_parent, start_immediately = FALSE, _direct = FALSE, _skip_starting_sounds = FALSE)
 	if(!mid_sounds)
@@ -87,9 +95,11 @@
  * * on_behalf_of - The new object to set as a parent.
  */
 /datum/looping_sound/proc/start(on_behalf_of)
+	if(use_sound_tokens && on_behalf_of && on_behalf_of != parent)
+		stop(TRUE)
 	if(on_behalf_of)
 		set_parent(on_behalf_of)
-	if(timer_id)
+	if(!parent || timer_id || loop_started)
 		return
 	on_start()
 
@@ -103,16 +113,25 @@
 	stop_current()
 	if(null_parent)
 		set_parent(null)
-	if(!timer_id)
+	if(!timer_id && !loop_started)
 		return
 	on_stop()
-	deltimer(timer_id, SSsound_loops)
+	if(timer_id)
+		deltimer(timer_id, SSsound_loops)
 	timer_id = null
 	loop_started = FALSE
+	native_repeat_active = FALSE
 
 /// The proc that handles starting the actual core sound loop.
 /datum/looping_sound/proc/start_sound_loop()
 	loop_started = TRUE
+	if(can_native_repeat())
+		native_repeat_active = TRUE
+		timer_id = null
+		play(resolve_single_sound(), repeat_sound = TRUE)
+		if(max_loops)
+			timer_id = addtimer(CALLBACK(src, PROC_REF(stop)), mid_length * max_loops, TIMER_CLIENT_TIME | TIMER_DELETE_ME | TIMER_STOPPABLE, SSsound_loops)
+		return
 	sound_loop()
 	timer_id = addtimer(CALLBACK(src, PROC_REF(sound_loop), world.time), mid_length, TIMER_CLIENT_TIME | TIMER_STOPPABLE | TIMER_LOOP | TIMER_DELETE_ME, SSsound_loops)
 
@@ -130,13 +149,15 @@
 	if(timer_id && mid_length_vary && start_time)
 		updatetimedelay(timer_id, mid_length + rand(-mid_length_vary, mid_length_vary), timer_subsystem = SSsound_loops)
 	if(!chance || prob(chance))
-		play(get_sound())
+		play(get_sound(), sound_duration = mid_length)
 
 /**
  * Applies a new mid length to the sound
  */
 /datum/looping_sound/proc/set_mid_length(new_mid)
 	mid_length = new_mid
+	if(native_repeat_active) // Native repeat is driven by the sound file's own length, not mid_length
+		return
 	if(!timer_id)
 		return
 	updatetimedelay(timer_id, mid_length + rand(-mid_length_vary, mid_length_vary), timer_subsystem = SSsound_loops)
@@ -147,20 +168,34 @@
  * Arguments:
  * * soundfile - The soundfile we want to play.
  * * volume_override - The volume we want to play the sound at, overriding the `volume` variable.
+ * * repeat_sound - Whether the sound should loop natively via sound.repeat (token path only).
+ * * delete_when_finished - Whether the clip should finish independently of the loop.
+ * * sound_duration - The duration of the clip, used for playback offsets.
  */
-/datum/looping_sound/proc/play(soundfile, volume_override)
+/datum/looping_sound/proc/play(soundfile, volume_override, repeat_sound = FALSE, delete_when_finished = FALSE, sound_duration)
+	if(!parent || (!isfile(soundfile) && !istext(soundfile)))
+		return
+	var/playback_volume = volume_override || volume
+	if(use_sound_tokens && !direct && !delete_when_finished)
+		if(QDELETED(sound_token_instance))
+			sound_token_instance = new(parent, soundfile, max(SOUND_RANGE + extra_range, 0), playback_volume, falloff_exponent, falloff_distance, sound_duration, pressure_affected = pressure_affected, use_reverb = use_reverb, ignore_walls = ignore_walls, volume_channel = SOUND_VOLUME_CHANNEL_LOOPING, repeat_sound = repeat_sound)
+		else
+			sound_token_instance.update_sound(soundfile, playback_volume, sound_duration, repeat_sound)
+		return
+
 	var/sound/sound_to_play = sound(soundfile)
 	if(direct)
 		sound_to_play.channel = sound_channel || SSsounds.random_available_channel()
-		sound_to_play.volume = volume_override || volume //Use volume as fallback if theres no override
+		sound_to_play.volume = playback_volume
 		SEND_SOUND(parent, sound_to_play)
 	else
 		playsound(
 			parent,
 			sound_to_play,
-			volume,
+			use_sound_tokens ? playback_volume : volume,
 			vary,
 			extra_range,
+			channel = sound_channel,
 			falloff_exponent = falloff_exponent,
 			pressure_affected = pressure_affected,
 			ignore_walls = ignore_walls,
@@ -210,18 +245,36 @@
 		tree[i - 1] -= list(branch) // Remove the empty list
 	return .
 
+/// Returns the lone soundfile mid_sounds resolves to, or null if it can pick between more than one file.
+/datum/looping_sound/proc/resolve_single_sound()
+	if(isfile(mid_sounds) || istext(mid_sounds))
+		return mid_sounds
+	if(islist(mid_sounds) && length(mid_sounds) == 1)
+		var/only_sound = mid_sounds[1]
+		if(isfile(only_sound) || istext(only_sound))
+			return only_sound
+	return null
+
+/// Whether this loop qualifies for native sound.repeat instead of re-firing on a timer every mid_length.
+/datum/looping_sound/proc/can_native_repeat()
+	if(!use_sound_tokens || direct || never_native_repeat)
+		return FALSE
+	if(chance || mid_length_vary || each_once || in_order)
+		return FALSE
+	return !!resolve_single_sound()
 
 
 /// A proc that's there to handle delaying the main sounds if there's a start_sound, and simply starting the sound loop in general.
 /datum/looping_sound/proc/on_start()
 	var/start_wait = 0
 	if(start_sound && !skip_starting_sounds)
-		play(start_sound, start_volume)
+		play(start_sound, start_volume, sound_duration = start_length)
 		start_wait = start_length
 	timer_id = addtimer(CALLBACK(src, PROC_REF(start_sound_loop)), start_wait, TIMER_CLIENT_TIME | TIMER_DELETE_ME | TIMER_STOPPABLE, SSsound_loops)
 
 /// Stops sound playing on current channel, if specified
 /datum/looping_sound/proc/stop_current()
+	QDEL_NULL(sound_token_instance)
 	if(!sound_channel || !ismob(parent))
 		return
 	var/mob/mob_parent = parent
@@ -230,7 +283,7 @@
 /// Simple proc that's executed when the looping sound is stopped, so that the `end_sound` can be played, if there's one.
 /datum/looping_sound/proc/on_stop()
 	if(end_sound && loop_started)
-		play(end_sound, end_volume)
+		play(end_sound, end_volume, delete_when_finished = TRUE)
 
 /// A simple proc to change who our parent is set to, also handling registering and unregistering the QDELETING signals on the parent.
 /datum/looping_sound/proc/set_parent(new_parent)
@@ -242,9 +295,9 @@
 
 /// A simple proc that lets us know whether the sounds are currently active or not.
 /datum/looping_sound/proc/is_active()
-	return !!timer_id
+	return loop_started || !!timer_id
 
 /// A simple proc to handle the deletion of the parent, so that it does not force it to hard-delete.
 /datum/looping_sound/proc/handle_parent_del(datum/source)
 	SIGNAL_HANDLER
-	set_parent(null)
+	stop(TRUE)

@@ -224,6 +224,13 @@
 		return M.ear_deaf
 	return 0
 
+/// Sets the deafness counter and signals when the mob gains or loses hearing.
+/mob/proc/set_ear_deaf(deafness)
+	var/was_deaf = !!ear_deaf
+	ear_deaf = deafness
+	if(was_deaf != !!ear_deaf)
+		SEND_SIGNAL(src, COMSIG_MOB_DEAFNESS_CHANGED)
+
 /proc/iscuffed(A)
 	if(istype(A, /mob/living/carbon))
 		var/mob/living/carbon/C = A

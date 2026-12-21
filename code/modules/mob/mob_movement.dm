@@ -609,3 +609,8 @@
 
 /mob/proc/mob_negates_gravity()
 	return 0
+
+/mob/Moved(atom/old_loc, movement_dir, forced, list/old_locs)
+	. = ..()
+	if(client && LAZYLEN(sound_tokens))
+		SSsound_tokens.clients_needing_update[client] = TRUE

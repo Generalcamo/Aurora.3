@@ -24,7 +24,7 @@
 			if (prob(50))
 				Paralyse(1)
 			ear_damage += 15
-			ear_deaf += 60
+			set_ear_deaf(ear_deaf + 60)
 
 	adjustBruteLoss(b_loss)
 	adjustFireLoss(f_loss)

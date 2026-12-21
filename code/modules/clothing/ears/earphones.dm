@@ -21,7 +21,7 @@
 	/// The music cartridge loaded into the earphones. The source of which sound files to play.
 	var/obj/item/music_cartridge/music_cartridge
 
-	/// The active sound_token for the sound_player. Created per track and deleted when a song is stopped.
+	/// The active sound token, created per track and deleted when a song is stopped.
 	var/datum/sound_token/soundplayer_token = null
 
 	/// A list of /datum/tracks the earphones will iterate through to select sound files. /datum/tracks supplied by a music cartridge item.
@@ -112,7 +112,6 @@
 	if(!soundplayer_token)
 		return
 
-	soundplayer_token.Stop()
 	QDEL_NULL(soundplayer_token) // A sound token is created per-song, so we'll be liberal with cleaning up old tokens.
 
 	reset_autoplay_timer()
@@ -132,8 +131,8 @@
 	// Make sure we aren't doubling up on soundtokens
 	if(!soundplayer_token)
 		if(current_playlist && (current_playlist.len > 0))
-			var/sound/sound_to_play = current_playlist[playlist_index].song_path
-			soundplayer_token = GLOB.sound_player.PlayLoopingSound(src, src, sound_to_play, volume, range, 20, prefer_mute = FALSE, sound_type = ASFX_MUSIC)
+			var/datum/track/track = current_playlist[playlist_index]
+			soundplayer_token = new(src, track.song_path, range, volume, sound_duration = track.song_length, repeat_sound = TRUE, sound_type = ASFX_MUSIC, engine_falloff = 20)
 
 			// Queue the next_song() proc when the current song ends. Clean up handled under next_song() which also calls stopplaying() to end this token
 			autoplay_timeleft = current_playlist[playlist_index].song_length

@@ -17,7 +17,7 @@
 		var/obj/item/nullrod/N = locate() in C
 		if(N)
 			continue
-		C.ear_deaf += 50 / effect_mod
+		C.set_ear_deaf(C.ear_deaf + 50 / effect_mod)
 		to_chat(C, SPAN_DANGER("Your ears ring as you go deaf!"))
 		affected += C
 		if(prob(1) && special_effects)

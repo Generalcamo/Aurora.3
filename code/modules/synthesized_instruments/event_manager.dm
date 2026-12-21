@@ -3,7 +3,6 @@
 	var/time = 0
 	var/new_volume = 100
 	var/datum/sound_token/token
-	var/sound_id
 
 
 /datum/musical_event/New(datum/sound_player/source, datum/sound_token/token, time, volume)
@@ -33,7 +32,6 @@
 
 
 /datum/musical_event/proc/destroy_sound()
-	source.song.available_channels += 1
 	QDEL_NULL(token)
 
 
