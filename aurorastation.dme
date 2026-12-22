@@ -456,6 +456,7 @@
 #include "code\controllers\subsystems\movement\spacedrift.dm"
 #include "code\controllers\subsystems\persistence\persistence.dm"
 #include "code\controllers\subsystems\persistence\persistence_cleanliness.dm"
+#include "code\controllers\subsystems\persistence\persistence_coffee_stock.dm"
 #include "code\controllers\subsystems\persistence\persistence_objects.dm"
 #include "code\controllers\subsystems\persistence\persistence_objects_public.dm"
 #include "code\controllers\subsystems\persistence\persistence_objects_sql.dm"

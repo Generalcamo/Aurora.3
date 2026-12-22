@@ -32,6 +32,13 @@ ABSTRACT_TYPE(/obj/structure/machinery/coffeemaker)
 	/// Returned supplies retain their item state. Stock counters track the machine's initial reserve.
 	var/list/returned_supplies = list()
 
+	/// Whether a mapped instance of this coffee maker should persist its normal stock between rounds.
+	var/persistent_stock = FALSE
+	/// Original map identity used to associate this machine with its persistent stock.
+	var/tmp/persistent_stock_id
+	/// Saved stock supplied by the persistence type before atom initialization.
+	var/tmp/list/persistent_stock_content
+
 	//Cartridge Coffee Vars
 	/// The coffee cartridge to make coffee from. In the future, coffee grounds are like printer ink.
 	var/obj/item/coffee_cartridge/cartridge = null
@@ -58,12 +65,46 @@ ABSTRACT_TYPE(/obj/structure/machinery/coffeemaker)
 
 /obj/structure/machinery/coffeemaker/Initialize(mapload)
 	. = ..()
-	if(mapload)
-		coffeepot = new /obj/item/reagent_containers/glass/beaker/pitcher(src)
-	if(initial_cartridge)
+	var/pitcher_type = mapload ? /obj/item/reagent_containers/glass/beaker/pitcher : null
+	if(islist(persistent_stock_content))
+		restore_stock(persistent_stock_content)
+		if("pitcher" in persistent_stock_content)
+			var/saved_pitcher = persistent_stock_content["pitcher"]
+			if(saved_pitcher == FALSE)
+				pitcher_type = null
+			else if(istext(saved_pitcher))
+				var/saved_pitcher_type = text2path(saved_pitcher)
+				if(ispath(saved_pitcher_type, /obj/item/reagent_containers/glass/beaker/pitcher) && !is_abstract(saved_pitcher_type))
+					pitcher_type = saved_pitcher_type
+		persistent_stock_content = null
+	else if(initial_cartridge)
 		cartridge = new initial_cartridge(src)
+	if(pitcher_type)
+		coffeepot = new pitcher_type(src)
 	if(coffeepot || cartridge)
 		update_icon()
+
+/obj/structure/machinery/coffeemaker/proc/save_stock()
+	return list(
+		"cartridge" = cartridge?.save_coffee_cartridge(),
+		"pitcher" = coffeepot ? "[coffeepot.type]" : FALSE,
+		"cups" = coffee_cups + count_returned_supplies(initial_cup),
+		"sugar" = sugar_packs + count_returned_supplies(/obj/item/reagent_containers/food/condiment/small/packet/sugar),
+		"sweetener" = sweetener_packs + count_returned_supplies(/obj/item/reagent_containers/food/condiment/small/packet/phenyltame),
+		"creamer" = creamer_packs + count_returned_supplies(/obj/item/reagent_containers/food/condiment/small/packet/cream)
+	)
+
+/obj/structure/machinery/coffeemaker/proc/restore_stock(list/stock)
+	cartridge = restore_coffee_cartridge(stock["cartridge"], src)
+	coffee_cups = restore_supply_count(stock["cups"], max_coffee_cups)
+	sugar_packs = restore_supply_count(stock["sugar"], max_sugar_packs)
+	sweetener_packs = restore_supply_count(stock["sweetener"], max_sweetener_packs)
+	creamer_packs = restore_supply_count(stock["creamer"], max_creamer_packs)
+
+/obj/structure/machinery/coffeemaker/proc/restore_supply_count(amount, capacity)
+	if(!isnum(amount))
+		return 0
+	return clamp(round(amount), 0, capacity)
 
 /obj/structure/machinery/coffeemaker/Destroy()
 	QDEL_NULL(coffeepot)
@@ -85,6 +126,12 @@ ABSTRACT_TYPE(/obj/structure/machinery/coffeemaker)
 	if(gone in coffee_beans)
 		coffee_beans -= gone
 		update_icon()
+
+/obj/structure/machinery/coffeemaker/get_persistence_hint()
+	if(persistent_stock_id)
+		var/singleton/persistent_type/generic/horizon_coffee_stock/persistence = GET_SINGLETON(/singleton/persistent_type/generic/horizon_coffee_stock)
+		return persistence_hint("This coffee maker's supplies, installed cartridge and remaining charges, and empty pitcher carry over between rounds aboard the SCCV Horizon.", persistence.stock_expiration_days, refreshes_each_round = TRUE)
+	return ..()
 
 /obj/structure/machinery/coffeemaker/update_icon()
 	. = ..()
@@ -384,6 +431,7 @@ ABSTRACT_TYPE(/obj/structure/machinery/coffeemaker/cartridge)
 /obj/structure/machinery/coffeemaker/cartridge/standard
 	name = "coffeemaker"
 	desc = "A Modello 3 Coffeemaker that brews coffee and holds it at the perfect temperature of 90° Celcius. Made by Piccionaia Home Appliances, a known subsidiary of Getmore Corporation."
+	persistent_stock = TRUE
 
 //Coffee Cartridges: like toner, but for your coffee!
 ABSTRACT_TYPE(/obj/item/coffee_cartridge)
@@ -404,6 +452,19 @@ ABSTRACT_TYPE(/obj/item/coffee_cartridge)
 		. += SPAN_NOTICE("The cartridge has [charges] portions of grounds remaining.")
 	else
 		. += SPAN_WARNING("The cartridge has no unspent grounds remaining.")
+
+/obj/item/coffee_cartridge/proc/save_coffee_cartridge()
+	return list("type" = "[type]", "charges" = charges)
+
+/proc/restore_coffee_cartridge(list/data, atom/location)
+	if(!islist(data) || !istext(data["type"]) || !isnum(data["charges"]))
+		return
+	var/cartridge_type = text2path(data["type"])
+	if(!ispath(cartridge_type, /obj/item/coffee_cartridge) || is_abstract(cartridge_type))
+		return
+	var/obj/item/coffee_cartridge/restored_cartridge = new cartridge_type(location)
+	restored_cartridge.charges = max(0, round(data["charges"]))
+	return restored_cartridge
 
 /obj/item/coffee_cartridge/generic
 	name = "coffeemaker cartridge - Caffè Generico"
@@ -454,6 +515,60 @@ ABSTRACT_TYPE(/obj/item/coffee_cartridge)
 	creamer_packs = 10
 	// It's a knock-off, so it won't be as good at brewing
 	brew_time = 25 SECONDS
+
+/obj/item/storage/box/coffee_cart_rack
+	name = "coffeemaker cartridge rack"
+	desc = "An open rack with four slots for coffeemaker cartridges."
+	storage_slots = 4
+	max_storage_space = 16
+	can_hold = list(/obj/item/coffee_cartridge)
+	foldable = null
+	chewable = FALSE
+	/// Set for station-mapped racks whose contents are saved independently of the rack itself.
+	var/tmp/persistent_stock_id
+	var/tmp/list/persistent_stock_content
+
+/obj/item/storage/box/coffee_cart_rack/Initialize(mapload)
+	. = ..()
+	if(!mapload && !persistent_stock_id)
+		SSpersistence.objectsRegisterTrack(src)
+	if(islist(persistent_stock_content))
+		restore_stock(persistent_stock_content)
+		persistent_stock_content = null
+
+/obj/item/storage/box/coffee_cart_rack/get_persistence_hint()
+	if(persistent_stock_id)
+		var/singleton/persistent_type/generic/horizon_coffee_stock/persistence = GET_SINGLETON(/singleton/persistent_type/generic/horizon_coffee_stock)
+		return persistence_hint("Cartridges and their remaining charges carry over between rounds in this rack aboard the SCCV Horizon.", persistence.stock_expiration_days, refreshes_each_round = TRUE)
+	return persistence_hint("This rack and the cartridges inside it remain available between rounds when left aboard the SCCV Horizon.")
+
+/obj/item/storage/box/coffee_cart_rack/persistent_objects_get_content()
+	return save_stock()
+
+/obj/item/storage/box/coffee_cart_rack/persistent_objects_apply_content(content, x, y, z)
+	var/turf/saved_location = locate(x, y, z)
+	if(saved_location)
+		forceMove(saved_location)
+	if(flags_1 & INITIALIZED_1)
+		restore_stock(content)
+	else
+		persistent_stock_content = content
+
+/obj/item/storage/box/coffee_cart_rack/proc/save_stock()
+	var/list/cartridges = list()
+	for(var/obj/item/coffee_cartridge/stored_cartridge in contents)
+		cartridges += list(stored_cartridge.save_coffee_cartridge())
+	return list("cartridges" = cartridges)
+
+/obj/item/storage/box/coffee_cart_rack/proc/restore_stock(list/stock)
+	if(!islist(stock) || !islist(stock["cartridges"]))
+		return
+	for(var/list/cartridge_data in stock["cartridges"])
+		if(length(contents) >= storage_slots)
+			break
+		var/obj/item/coffee_cartridge/restored_cartridge = restore_coffee_cartridge(cartridge_data, src)
+		restored_cartridge?.on_enter_storage(src)
+	update_icon()
 
 #undef BEAN_CAPACITY
 #undef STANDARD_COFFEE_TEMPERATURE
