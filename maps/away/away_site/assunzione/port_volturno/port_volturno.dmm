@@ -6466,30 +6466,30 @@
 	pixel_y = -26
 	},
 /obj/structure/table/stone/marble,
-/obj/item/reagent_containers/food/drinks/takeaway_cup_idris{
+/obj/item/reagent_containers/food/drinks/takeaway_cup/idris/open{
 	pixel_x = -7
 	},
-/obj/item/reagent_containers/food/drinks/takeaway_cup_idris{
+/obj/item/reagent_containers/food/drinks/takeaway_cup/idris/open{
 	pixel_x = -7
 	},
-/obj/item/reagent_containers/food/drinks/takeaway_cup_idris,
-/obj/item/reagent_containers/food/drinks/takeaway_cup_idris,
-/obj/item/reagent_containers/food/drinks/takeaway_cup_idris{
+/obj/item/reagent_containers/food/drinks/takeaway_cup/idris/open,
+/obj/item/reagent_containers/food/drinks/takeaway_cup/idris/open,
+/obj/item/reagent_containers/food/drinks/takeaway_cup/idris/open{
 	pixel_x = -7
 	},
-/obj/item/reagent_containers/food/drinks/takeaway_cup_idris{
+/obj/item/reagent_containers/food/drinks/takeaway_cup/idris/open{
 	pixel_x = -7
 	},
-/obj/item/reagent_containers/food/drinks/takeaway_cup_idris{
+/obj/item/reagent_containers/food/drinks/takeaway_cup/idris/open{
 	pixel_x = -7
 	},
-/obj/item/reagent_containers/food/drinks/takeaway_cup_idris{
+/obj/item/reagent_containers/food/drinks/takeaway_cup/idris/open{
 	pixel_x = -7
 	},
-/obj/item/reagent_containers/food/drinks/takeaway_cup_idris,
-/obj/item/reagent_containers/food/drinks/takeaway_cup_idris,
-/obj/item/reagent_containers/food/drinks/takeaway_cup_idris,
-/obj/item/reagent_containers/food/drinks/takeaway_cup_idris,
+/obj/item/reagent_containers/food/drinks/takeaway_cup/idris/open,
+/obj/item/reagent_containers/food/drinks/takeaway_cup/idris/open,
+/obj/item/reagent_containers/food/drinks/takeaway_cup/idris/open,
+/obj/item/reagent_containers/food/drinks/takeaway_cup/idris/open,
 /obj/effect/decal/rolling_fog,
 /turf/simulated/floor/tiled/white,
 /area/port_volturno/interior/pool)

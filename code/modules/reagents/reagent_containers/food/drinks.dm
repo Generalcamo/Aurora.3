@@ -402,10 +402,6 @@ ABSTRACT_TYPE(/obj/item/reagent_containers/food/drinks/takeaway_cup)
 	desc = "A takeaway cup, sporting the Idris logo."
 	icon_state = "coffee_idris"
 
-/obj/item/reagent_containers/food/drinks/takeaway_cup_idris
-	parent_type = /obj/item/reagent_containers/food/drinks/takeaway_cup/idris
-	lid_open = TRUE
-
 /obj/item/reagent_containers/food/drinks/takeaway_cup/idris/open
 	lid_open = TRUE
 
