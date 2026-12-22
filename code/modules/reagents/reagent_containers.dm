@@ -246,8 +246,11 @@
 				return
 
 		user.setClickCooldown(DEFAULT_ATTACK_COOLDOWN) //puts a limit on how fast people can eat/drink things
+		var/amount_drunk = reagents.trans_to_mob(user, min(10, amount_per_transfer_from_this), CHEM_INGEST) //A sane limiter. So you don't go drinking 300u all at once.
+		if(amount_drunk <= 0)
+			balloon_alert(user, "can't take a sip!")
+			return TRUE
 		self_feed_message(user)
-		reagents.trans_to_mob(user, min(10,amount_per_transfer_from_this), CHEM_INGEST) //A sane limiter. So you don't go drinking 300u all at once.
 		SEND_SIGNAL(src, COMSIG_CONTAINER_DRANK, user)
 		feed_sound(user)
 		return TRUE

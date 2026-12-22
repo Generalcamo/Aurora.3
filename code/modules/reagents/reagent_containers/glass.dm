@@ -129,6 +129,8 @@
 	icon_state = "beaker"
 	item_state = "beaker"
 	filling_states = "20;40;60;80;100"
+	/// Optional sheet for fill overlays when they are separate from the container sprite.
+	var/filling_icon
 	center_of_mass = list("x" = 16,"y" = 13)
 	matter = list(MATERIAL_GLASS = 500)
 	drop_sound = 'sound/items/drop/beaker.ogg'
@@ -161,8 +163,8 @@
 /obj/item/reagent_containers/glass/beaker/update_icon()
 	ClearOverlays()
 
-	if(reagents?.total_volume)
-		var/mutable_appearance/filling = mutable_appearance(icon, "[icon_state]-[get_filling_state()]")
+	if(filling_states && reagents?.total_volume)
+		var/mutable_appearance/filling = mutable_appearance(filling_icon || icon, "[icon_state]-[get_filling_state()]")
 		filling.color = reagents.get_color()
 		AddOverlays(filling)
 
@@ -264,12 +266,18 @@
 
 /obj/item/reagent_containers/glass/beaker/pitcher
 	name = "pitcher"
-	desc = "Everyone's best friend in the morning. Contains six standard cups of coffee."
+	desc = "Everyone's best friend in the morning. Holds six standard cups of coffee when full."
 	icon_state = "coffeepot"
 	unacidable = TRUE
 	amount_per_transfer_from_this = 10
 	volume = 120
+	filling_icon = 'icons/obj/item/reagent_containers/coffee_pitcher_filling.dmi'
+	filling_states = "25;50;75;100"
 	possible_transfer_amounts = list(5,10,15,30,60,120)
+
+/obj/item/reagent_containers/glass/beaker/pitcher/get_filling_state()
+	// Each overlay covers a quarter of the pitcher, rounding up to the visible fill level.
+	return clamp(CEILING(reagents.total_volume * 100 / volume, 25), 25, 100)
 
 /obj/item/reagent_containers/glass/beaker/pitcher/coffee
 	name = "coffee pitcher"

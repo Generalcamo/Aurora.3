@@ -18,3 +18,10 @@
 /particles/smoke/turf_fire
 	spawning = 1 // don't turn this up or forest fires cause way too much lag
 	position = generator("sphere", 16, 24, NORMAL_RAND)
+
+/particles/smoke/steam/mild
+	icon_state = list("steam_1" = 1, "steam_2" = 1, "steam_3" = 2)
+	fade = 1.5 SECONDS
+	spawning = 1
+	velocity = list(0, 0.3, 0)
+	friction = 0.25

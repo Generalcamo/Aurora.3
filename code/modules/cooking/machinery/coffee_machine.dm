@@ -7,11 +7,16 @@ ABSTRACT_TYPE(/obj/structure/machinery/coffeemaker)
 	desc = "A Modello 3 Coffeemaker that brews coffee and holds it at the perfect temperature of 90° Celcius."
 	icon = 'icons/obj/machinery/coffeemaker.dmi'
 	icon_state = "coffeemaker_nopot_nocart"
+	active_power_usage = 1 KILO WATTS
 	var/pitcher_overlay_prefix = "coffeemaker_pot"
 	var/obj/item/reagent_containers/glass/beaker/pitcher/coffeepot = null
+	/// Pitcher to install when a fresh machine spawns outside mapload.
+	var/initial_pitcher = null
 	var/brewing = FALSE
 	var/brew_time = 20 SECONDS
 	var/speed = 1
+	var/brew_timer
+	var/list/steam_position = list(-6, 0, 0)
 
 	// Generic coffee maker vars, determining storage of condiments and cups
 	/// The number of cups left
@@ -56,7 +61,9 @@ ABSTRACT_TYPE(/obj/structure/machinery/coffeemaker)
 
 /obj/structure/machinery/coffeemaker/Initialize(mapload)
 	. = ..()
-	var/pitcher_type = mapload ? /obj/item/reagent_containers/glass/beaker/pitcher : null
+	var/pitcher_type = initial_pitcher
+	if(mapload && !pitcher_type)
+		pitcher_type = /obj/item/reagent_containers/glass/beaker/pitcher
 	if(islist(persistent_stock_content))
 		restore_stock(persistent_stock_content)
 		if("pitcher" in persistent_stock_content)
@@ -97,6 +104,8 @@ ABSTRACT_TYPE(/obj/structure/machinery/coffeemaker)
 	return clamp(round(amount), 0, capacity)
 
 /obj/structure/machinery/coffeemaker/Destroy()
+	if(brew_timer)
+		deltimer(brew_timer)
 	QDEL_NULL(coffeepot)
 	QDEL_NULL(cartridge)
 	QDEL_LIST(returned_supplies)
@@ -110,8 +119,9 @@ ABSTRACT_TYPE(/obj/structure/machinery/coffeemaker)
 	if(gone == cartridge)
 		cartridge = null
 		update_icon()
-	if(!QDELETED(src))
+	if(!QDELETED(src) && (gone in returned_supplies))
 		returned_supplies -= gone
+		SSicon_update.add_to_queue(src)
 
 /obj/structure/machinery/coffeemaker/get_persistence_hint()
 	if(persistent_stock_id)
@@ -307,7 +317,7 @@ ABSTRACT_TYPE(/obj/structure/machinery/coffeemaker)
 		supply = new supply_type(get_turf(src))
 		reserve--
 	user.put_in_hands(supply)
-	update_icon()
+	SSicon_update.add_to_queue(src)
 	return reserve
 
 /obj/structure/machinery/coffeemaker/proc/take_cup(mob/user)
@@ -334,15 +344,28 @@ ABSTRACT_TYPE(/obj/structure/machinery/coffeemaker)
 
 /obj/structure/machinery/coffeemaker/proc/operate_for(time, silent = FALSE)
 	brewing = TRUE
-	//if(!silent)
-		//playsound(src, 'sound/machines/coffeemaker_brew.ogg', 20, vary = TRUE)
-	//toggle_steam()
-	//use_energy(active_power_usage * time / (1 SECONDS)) // .1 needed here to convert time (in deciseconds) to seconds such that watts * seconds = joules
-	addtimer(CALLBACK(src, PROC_REF(stop_operating)), time / speed)
+	brew_timer = addtimer(CALLBACK(src, PROC_REF(stop_operating)), time / speed, TIMER_STOPPABLE)
+	if(!particles)
+		particles = new /particles/smoke/steam/mild
+		particles.position = steam_position
+	particles.spawning = /particles/smoke/steam/mild::spawning
+	update_use_power(POWER_USE_ACTIVE)
+	if(!silent)
+		playsound(src, 'sound/machines/coffeemaker_brew.ogg', 20, vary = TRUE)
 
 /obj/structure/machinery/coffeemaker/proc/stop_operating()
+	if(brew_timer)
+		deltimer(brew_timer)
+		brew_timer = null
 	brewing = FALSE
-	//toggle_steam()
+	if(particles)
+		particles.spawning = 0
+	update_use_power(POWER_USE_IDLE)
+
+/obj/structure/machinery/coffeemaker/power_change()
+	. = ..()
+	if(brewing && (stat & (NOPOWER | BROKEN)))
+		stop_operating()
 
 /obj/structure/machinery/coffeemaker/proc/brew(mob/user)
 	power_change()
@@ -391,10 +414,13 @@ ABSTRACT_TYPE(/obj/structure/machinery/coffeemaker/cartridge)
 	desc = "A Piccionaia Impressa Modello 5 coffeemaker with a grinder for dried coffee beans."
 	icon_state = "coffeemaker_impressa"
 	pitcher_overlay_prefix = "pot"
+	initial_cup = /obj/item/reagent_containers/food/drinks/takeaway_cup/idris
 	brew_time = 15 SECONDS
+	steam_position = list(-2, 1, 0)
 	persistent_stock = TRUE
 	persistent_stock_hint = "Dried beans, supplies, and the empty pitcher left in this coffee maker carry over between rounds aboard the SCCV Horizon."
 	var/bean_capacity = 10
+	var/const/coffee_yield_per_ground = 5
 	var/list/obj/item/reagent_containers/food/snacks/grown/coffee_beans = list()
 
 /obj/structure/machinery/coffeemaker/grinder/Destroy()
@@ -403,12 +429,26 @@ ABSTRACT_TYPE(/obj/structure/machinery/coffeemaker/cartridge)
 
 /obj/structure/machinery/coffeemaker/grinder/Exited(atom/movable/gone, direction)
 	. = ..()
-	if(!QDELETED(src) && gone in coffee_beans)
+	if(!QDELETED(src) && (gone in coffee_beans))
 		coffee_beans -= gone
 		update_icon()
 
 /obj/structure/machinery/coffeemaker/grinder/overlay_checks()
 	. = ..()
+	var/stocked_cups = coffee_cups + count_returned_supplies(initial_cup)
+	if(stocked_cups > 0)
+		var/stack_level = 1
+		if(stocked_cups > max_coffee_cups * 2 / 3)
+			stack_level = 3
+		else if(stocked_cups >= max_coffee_cups / 3)
+			stack_level = 2
+		. += "cups_[stack_level]"
+	if(sugar_packs || count_returned_supplies(/obj/item/reagent_containers/food/condiment/small/packet/sugar))
+		. += "extras_1"
+	if(creamer_packs || count_returned_supplies(/obj/item/reagent_containers/food/condiment/small/packet/cream))
+		. += "extras_2"
+	if(sweetener_packs || count_returned_supplies(/obj/item/reagent_containers/food/condiment/small/packet/phenyltame))
+		. += "extras_3"
 	if(length(coffee_beans))
 		. += length(coffee_beans) >= 0.7 * bean_capacity ? "grinder_full" : "grinder_half"
 
@@ -452,36 +492,41 @@ ABSTRACT_TYPE(/obj/structure/machinery/coffeemaker/cartridge)
 /obj/structure/machinery/coffeemaker/grinder/brew(mob/user)
 	if(!..())
 		return FALSE
-	var/obj/item/reagent_containers/food/snacks/grown/bean = coffee_beans[1]
-	// Aurora's coffee and espresso recipes yield five units per unit of grounds.
-	var/grounds_yield = 5
-	var/datum/reagents/bean_reagents = bean.reagents
-	var/list/bean_volumes = bean_reagents.reagent_volumes
-	var/brew_volume = bean_reagents.total_volume
-	var/grounds_volume = bean_volumes[/singleton/reagent/nutriment/coffeegrounds] + bean_volumes[/singleton/reagent/nutriment/darkcoffeegrounds]
-	brew_volume += (grounds_yield - 1) * grounds_volume
-	if(brew_volume <= 0)
-		return FALSE
+
 	var/datum/reagents/pitcher_reagents = coffeepot.reagents
-	var/batch_scale = min(1, REAGENTS_FREE_SPACE(pitcher_reagents) / brew_volume)
+	var/pitcher_space = REAGENTS_FREE_SPACE(pitcher_reagents)
+
+	var/list/beans_to_grind = list()
+	var/total_grounds = 0
+	var/rich_grounds = 0
+	for(var/obj/item/reagent_containers/food/snacks/grown/bean as anything in coffee_beans)
+		beans_to_grind += bean
+		var/bean_rich_grounds = REAGENT_VOLUME(bean.reagents, /singleton/reagent/nutriment/darkcoffeegrounds)
+		rich_grounds += bean_rich_grounds
+		total_grounds += bean_rich_grounds + REAGENT_VOLUME(bean.reagents, /singleton/reagent/nutriment/coffeegrounds)
+		if(total_grounds * coffee_yield_per_ground >= pitcher_space)
+			break
+	if(total_grounds <= 0)
+		balloon_alert(user, "no coffee grounds!")
+		return FALSE
+
+	var/brew_volume = min(pitcher_space, total_grounds * coffee_yield_per_ground)
+	playsound(get_turf(src), 'sound/machines/blender.ogg', 5, FALSE, SHORT_RANGE_SOUND_EXTRARANGE, frequency = rand(59655, 63345))
 	operate_for(brew_time)
-	for(var/reagent_type in bean_volumes)
-		var/brew_reagent = reagent_type
-		var/amount = bean_volumes[reagent_type] * batch_scale
-		var/reagent_data
-		switch(reagent_type)
-			if(/singleton/reagent/nutriment/coffeegrounds)
-				brew_reagent = /singleton/reagent/drink/coffee
-				amount *= grounds_yield
-			if(/singleton/reagent/nutriment/darkcoffeegrounds)
-				brew_reagent = /singleton/reagent/drink/coffee/espresso
-				amount *= grounds_yield
-			else
-				reagent_data = LAZYACCESS(bean_reagents.reagent_data, reagent_type)
-		pitcher_reagents.add_reagent(brew_reagent, amount, reagent_data, safety = TRUE, temperature = STANDARD_COFFEE_TEMPERATURE)
-	pitcher_reagents.handle_reactions()
-	coffee_beans -= bean
-	qdel(bean)
+	var/target_volume = pitcher_reagents.total_volume + brew_volume
+	for(var/obj/item/reagent_containers/food/snacks/grown/bean as anything in beans_to_grind)
+		for(var/reagent_type in bean.reagents.reagent_volumes)
+			if(reagent_type == /singleton/reagent/nutriment/coffeegrounds || reagent_type == /singleton/reagent/nutriment/darkcoffeegrounds)
+				continue
+			// Leave room for coffee even if additives could fill the pitcher.
+			var/amount = min(REAGENT_VOLUME(bean.reagents, reagent_type), target_volume - pitcher_reagents.total_volume - 1)
+			var/list/reagent_data = LAZYACCESS(bean.reagents.reagent_data, reagent_type)
+			pitcher_reagents.add_reagent(reagent_type, amount, reagent_data?.Copy(), safety = TRUE, temperature = STANDARD_COFFEE_TEMPERATURE)
+		coffee_beans -= bean
+		qdel(bean)
+
+	var/drink_type = rich_grounds > total_grounds / 2 ? /singleton/reagent/drink/coffee/espresso : /singleton/reagent/drink/coffee
+	pitcher_reagents.add_reagent(drink_type, target_volume - pitcher_reagents.total_volume, temperature = STANDARD_COFFEE_TEMPERATURE)
 	update_icon()
 	return TRUE
 
@@ -520,6 +565,24 @@ ABSTRACT_TYPE(/obj/structure/machinery/coffeemaker/cartridge)
 			coffee_beans += bean
 		else
 			qdel(bean)
+
+/obj/structure/machinery/coffeemaker/grinder/test
+	name = "pre-filled Impressa coffeemaker"
+	initial_pitcher = /obj/item/reagent_containers/glass/beaker/pitcher
+	persistent_stock = FALSE
+
+/obj/structure/machinery/coffeemaker/grinder/test/Initialize(mapload)
+	. = ..()
+	var/grounds_per_scoop = /obj/item/reagent_containers/food/drinks/takeaway_cup::volume / coffee_yield_per_ground
+	for(var/scoop in 1 to bean_capacity)
+		var/regular_coffee = scoop <= bean_capacity / 2
+		var/plant_name = regular_coffee ? "coffee" : "rich coffee"
+		var/grounds_type = regular_coffee ? /singleton/reagent/nutriment/coffeegrounds : /singleton/reagent/nutriment/darkcoffeegrounds
+		var/obj/item/reagent_containers/food/snacks/grown/bean = new(src, plant_name)
+		bean.on_dry()
+		bean.reagents.add_reagent(grounds_type, grounds_per_scoop - REAGENT_VOLUME(bean.reagents, grounds_type))
+		coffee_beans += bean
+	update_icon()
 
 //Coffee Cartridges: like toner, but for your coffee!
 ABSTRACT_TYPE(/obj/item/coffee_cartridge)
@@ -597,6 +660,7 @@ ABSTRACT_TYPE(/obj/item/coffee_cartridge)
 	name = "pirated Modello 3 coffeemaker"
 	desc = "A pirated Modello 3 Coffeemaker that brews coffee and holds it at the perfect temperature of 90° Celcius. Appears to be a knock-off of Getmore's Piccionaia brand."
 	initial_cartridge = /obj/item/coffee_cartridge/generic
+	initial_pitcher = /obj/item/reagent_containers/glass/beaker/pitcher
 	coffee_cups = 15
 	sugar_packs = 10
 	sweetener_packs = 10
@@ -607,6 +671,11 @@ ABSTRACT_TYPE(/obj/item/coffee_cartridge)
 /obj/item/storage/box/coffee_cart_rack
 	name = "coffeemaker cartridge rack"
 	desc = "An open rack with four slots for coffeemaker cartridges."
+	icon = 'icons/obj/storage/coffee_cart_rack.dmi'
+	icon_state = "coffee_cartrack0"
+	color = null
+	label = null
+	illustration = null
 	storage_slots = 4
 	max_storage_space = 16
 	can_hold = list(/obj/item/coffee_cartridge)
@@ -623,6 +692,13 @@ ABSTRACT_TYPE(/obj/item/coffee_cartridge)
 	if(islist(persistent_stock_content))
 		restore_stock(persistent_stock_content)
 		persistent_stock_content = null
+
+/obj/item/storage/box/coffee_cart_rack/update_icon()
+	. = ..()
+	var/cartridge_count = 0
+	for(var/obj/item/coffee_cartridge/cartridge in contents)
+		cartridge_count++
+	icon_state = "coffee_cartrack[clamp(cartridge_count, 0, 4)]"
 
 /obj/item/storage/box/coffee_cart_rack/get_persistence_hint()
 	if(persistent_stock_id)
