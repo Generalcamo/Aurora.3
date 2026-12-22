@@ -163,7 +163,7 @@
 	if(length(key_data_snow))
 		products[/obj/item/key/bike/snow] = length(key_data_snow)
 
-/obj/structure/machinery/vending/rental_bikes/vended_product_post(var/obj/vended)
+/obj/structure/machinery/vending/rental_bikes/vended_product_post(obj/vended, mob/user)
 	var/obj/item/key/key = vended
 	if(!istype(key))
 		return

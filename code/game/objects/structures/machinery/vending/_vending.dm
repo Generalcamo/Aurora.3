@@ -1004,7 +1004,7 @@ ABSTRACT_TYPE(/obj/structure/machinery/vending)
 		addtimer(CALLBACK(src, PROC_REF(vend_product), R, user), 1 SECOND)
 		return
 	var/obj/vended = new R.product_path(output_turf)
-	vended_product_post(vended)
+	vended_product_post(vended, user)
 	if(Adjacent(user))
 		user.put_in_hands(vended)
 	src.status_message = ""
@@ -1044,9 +1044,8 @@ ABSTRACT_TYPE(/obj/structure/machinery/vending)
 	return nearest
 
 /// To be overriden if vended out products need any post-processing, setting its vars.
-/// Called by `vend_product`.
-/// `vended` is the item that is being vended out.
-/obj/structure/machinery/vending/proc/vended_product_post(var/obj/vended)
+/// The customer is optional for vend events such as unsolicited samples.
+/obj/structure/machinery/vending/proc/vended_product_post(obj/vended, mob/user)
 	return
 
 /obj/structure/machinery/vending/proc/stock(var/datum/data/vending_product/R, var/mob/user)

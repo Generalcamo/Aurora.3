@@ -326,7 +326,10 @@ ABSTRACT_TYPE(/obj/item/reagent_containers/food/drinks/takeaway_cup)
 	drop_sound = 'sound/items/drop/papercup.ogg'
 	pickup_sound = 'sound/items/pickup/papercup.ogg'
 	possible_transfer_amounts = null
-	volume = 30
+	volume = 50
+	filling_states = "30;60;100"
+	/// A standard serving leaves room in the cup for milk, sugar, and other extras.
+	var/const/serving_volume = 30
 	/**
 	 * Details written on the cup, a la IRL coffee places
 	 */
@@ -338,6 +341,7 @@ ABSTRACT_TYPE(/obj/item/reagent_containers/food/drinks/takeaway_cup)
 	. = ..()
 	if(!lid_open)
 		atom_flags &= ~ATOM_FLAG_OPEN_CONTAINER
+	update_icon()
 
 /obj/item/reagent_containers/food/drinks/takeaway_cup/feedback_hints(mob/user, distance, is_adjacent)
 	. += ..()
@@ -353,9 +357,9 @@ ABSTRACT_TYPE(/obj/item/reagent_containers/food/drinks/takeaway_cup)
 		var/choice = tgui_input_list(user, "Which detail do you want to edit?", "Detail Editor", list("Customer", "Order"))
 		switch(choice)
 			if("Customer")
-				details["Customer"] = tgui_input_text(user, "What is the customer's name?", "Enter Customer Name")
+				set_customer(tgui_input_text(user, "What is the customer's name?", "Enter Customer Name"))
 			if("Order")
-				details["Order"] = tgui_input_text(user, "What is the ordered drink?", "Enter Ordered Drink")
+				set_order(tgui_input_text(user, "What is the ordered drink?", "Enter Ordered Drink"))
 		return
 	if(istype(attacking_item, /obj/item/material/kitchen/utensil/spoon))
 		var/datum/component/skill/bartending/bar_skill = user.GetComponent(BARTENDING_SKILL_COMPONENT)
@@ -367,12 +371,23 @@ ABSTRACT_TYPE(/obj/item/reagent_containers/food/drinks/takeaway_cup)
 				src.LoadComponent(/datum/component/drink_moodlet_provider, drink_moodlet_value, FALSE, drink_quality)
 	return ..()
 
+/obj/item/reagent_containers/food/drinks/takeaway_cup/proc/set_customer(customer)
+	details["Customer"] = sanitize(customer)
+
+/obj/item/reagent_containers/food/drinks/takeaway_cup/proc/set_order(order)
+	details["Order"] = sanitize(order)
+
 /obj/item/reagent_containers/food/drinks/takeaway_cup/update_icon()
-	//if(lid_open)
-	//	icon_state = reagents.total_volume ? "[icon_state]_full" : "[icon_state]_empty"
-	//else
-	icon_state = initial(icon_state)
-	return
+	ClearOverlays()
+	icon_state = lid_open ? "[initial(icon_state)]_open" : initial(icon_state)
+	if(lid_open && reagents?.total_volume)
+		var/mutable_appearance/filling = mutable_appearance(icon, "coffee-[get_filling_state()]")
+		filling.color = reagents.get_color()
+		AddOverlays(filling)
+
+/obj/item/reagent_containers/food/drinks/takeaway_cup/attack_self(mob/user)
+	if(!lid_open)
+		return AltClick(user)
 
 /obj/item/reagent_containers/food/drinks/takeaway_cup/AltClick(mob/user)
 	if(use_check_and_message(user))
@@ -399,6 +414,46 @@ ABSTRACT_TYPE(/obj/item/reagent_containers/food/drinks/takeaway_cup)
 
 /obj/item/reagent_containers/food/drinks/takeaway_cup/nanotrasen/open
 	lid_open = TRUE
+
+/obj/item/reagent_containers/food/drinks/takeaway_cup/nanotrasen/open/coffee
+	name = "\improper Martian Dark Roast"
+	desc = "The darkest roast this side of Olympia, guaranteed."
+	reagents_to_add = list(/singleton/reagent/drink/coffee = 30)
+
+/obj/item/reagent_containers/food/drinks/takeaway_cup/nanotrasen/open/pslatte
+	name = "seasonal pumpkin spice latte"
+	desc = "A limited edition pumpkin spice coffee drink!"
+	reagents_to_add = list(/singleton/reagent/drink/coffee/sadpslatte = 30)
+
+/obj/item/reagent_containers/food/drinks/takeaway_cup/nanotrasen/open/tea
+	name = "\improper Sol-III tea"
+	desc = "A hot tea with an \"Earthy\" flavor that's much weaker than it claims to be on the cup."
+	reagents_to_add = list(/singleton/reagent/drink/tea = 30)
+
+/obj/item/reagent_containers/food/drinks/takeaway_cup/nanotrasen/open/green_tea
+	name = "green tea"
+	desc = "Tasty green tea. It's good for you!"
+	reagents_to_add = list(/singleton/reagent/drink/tea/greentea = 30)
+
+/obj/item/reagent_containers/food/drinks/takeaway_cup/nanotrasen/open/hot_cider
+	name = "hot cider"
+	desc = "A hearty apple drink, spiced just right."
+	reagents_to_add = list(/singleton/reagent/drink/ciderhot = 30)
+
+/obj/item/reagent_containers/food/drinks/takeaway_cup/nanotrasen/open/chai_tea
+	name = "chai tea"
+	desc = "The name is redundant but the flavor is delicious!"
+	reagents_to_add = list(/singleton/reagent/drink/tea/chaitea = 30)
+
+/obj/item/reagent_containers/food/drinks/takeaway_cup/nanotrasen/open/hot_chocolate
+	name = "\improper Red Gaia hot coco"
+	desc = "A Mars favorite. Usually dispensed at a temperature hotter than any human can stand."
+	reagents_to_add = list(/singleton/reagent/drink/hot_coco = 30)
+
+/obj/item/reagent_containers/food/drinks/takeaway_cup/nanotrasen/open/ice
+	name = "\improper Admiral's ice cup"
+	desc = "Solid water served in an official Getmore-brand disposable collector's cup, each one commemorating a late admiral."
+	reagents_to_add = list(/singleton/reagent/drink/ice = 30)
 
 //////////////////////////drinkingglass and shaker//
 //Note by Darem: This code handles the mixing of drinks. New drinks go in three places: In Chemistry-Reagents.dm (for the drink

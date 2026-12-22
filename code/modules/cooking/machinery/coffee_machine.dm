@@ -573,7 +573,7 @@ ABSTRACT_TYPE(/obj/structure/machinery/coffeemaker/cartridge)
 
 /obj/structure/machinery/coffeemaker/grinder/test/Initialize(mapload)
 	. = ..()
-	var/grounds_per_scoop = /obj/item/reagent_containers/food/drinks/takeaway_cup::volume / coffee_yield_per_ground
+	var/grounds_per_scoop = /obj/item/reagent_containers/food/drinks/takeaway_cup::serving_volume / coffee_yield_per_ground
 	for(var/scoop in 1 to bean_capacity)
 		var/regular_coffee = scoop <= bean_capacity / 2
 		var/plant_name = regular_coffee ? "coffee" : "rich coffee"
