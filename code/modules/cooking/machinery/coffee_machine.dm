@@ -4,7 +4,7 @@
 #define STANDARD_COFFEE_TEMPERATURE 363.15
 
 ///Base type for all coffee makers.
-ABSTRACT_TYPE(/obj/machinery/coffeemaker)
+ABSTRACT_TYPE(/obj/structure/machinery/coffeemaker)
 	name = "coffeemaker"
 	desc = "A Modello 3 Coffeemaker that brews coffee and holds it at the perfect temperature of 90° Celcius."
 	icon = 'icons/obj/machinery/coffeemaker.dmi'
@@ -54,20 +54,20 @@ ABSTRACT_TYPE(/obj/machinery/coffeemaker)
 	var/static/radial_take_sweetener = image(icon = 'icons/mob/screen/radial_coffee.dmi', icon_state = "radial_take_sweetener")
 	var/static/radial_take_creamer = image(icon = 'icons/mob/screen/radial_coffee.dmi', icon_state = "radial_take_creamer")
 
-/obj/machinery/coffeemaker/Initialize(mapload)
+/obj/structure/machinery/coffeemaker/Initialize(mapload)
 	. = ..()
 	if(mapload)
 		coffeepot = new /obj/item/reagent_containers/glass/beaker/pitcher(src)
 		if(initial_cartridge)
 			cartridge = new initial_cartridge(src)
 
-/obj/machinery/coffeemaker/Destroy()
+/obj/structure/machinery/coffeemaker/Destroy()
 	QDEL_NULL(coffeepot)
 	QDEL_NULL(cartridge)
 	QDEL_LIST(coffee_beans)
 	return ..()
 
-/obj/machinery/coffeemaker/Exited(atom/movable/gone, direction)
+/obj/structure/machinery/coffeemaker/Exited(atom/movable/gone, direction)
 	. = ..()
 	if(gone == coffeepot)
 		coffeepot = null
@@ -79,13 +79,13 @@ ABSTRACT_TYPE(/obj/machinery/coffeemaker)
 		coffee_beans -= gone
 		update_icon()
 
-/obj/machinery/coffeemaker/update_icon()
+/obj/structure/machinery/coffeemaker/update_icon()
 	. = ..()
 	ClearOverlays()
 	var/list/overlays = overlay_checks()
 	AddOverlays(overlays)
 
-/obj/machinery/coffeemaker/proc/overlay_checks()
+/obj/structure/machinery/coffeemaker/proc/overlay_checks()
 	. = list()
 	if(coffeepot)
 		if(istype(coffeepot, /obj/item/reagent_containers/glass/beaker/pitcher/bluespace))
@@ -96,7 +96,7 @@ ABSTRACT_TYPE(/obj/machinery/coffeemaker)
 		. += "coffeemaker_cartridge"
 	return .
 
-/obj/machinery/coffeemaker/proc/replace_pot(mob/living/user, obj/item/reagent_containers/glass/beaker/pitcher/new_coffeepot)
+/obj/structure/machinery/coffeemaker/proc/replace_pot(mob/living/user, obj/item/reagent_containers/glass/beaker/pitcher/new_coffeepot)
 	if(!user)
 		return FALSE
 	if(coffeepot)
@@ -107,23 +107,23 @@ ABSTRACT_TYPE(/obj/machinery/coffeemaker)
 	update_icon()
 	return TRUE
 
-/obj/machinery/coffeemaker/RefreshParts()
+/obj/structure/machinery/coffeemaker/RefreshParts()
 	. = ..()
 	speed = 0
 	//for(var/datum/stock_part/micro_laser/laser in component_parts)
 	//	speed += laser.rating
 
-/obj/machinery/coffeemaker/attack_hand(mob/user)
+/obj/structure/machinery/coffeemaker/attack_hand(mob/user)
 	. = ..()
 	if (.)
 		return
 	return interact(user)
 
-/obj/machinery/coffeemaker/interact(mob/user)
+/obj/structure/machinery/coffeemaker/interact(mob/user)
 	ui_interact(user)
 	//wires.interact(user)
 
-/obj/machinery/coffeemaker/attackby(obj/item/attacking_item, mob/user, list/modifiers)
+/obj/structure/machinery/coffeemaker/attackby(obj/item/attacking_item, mob/user, list/modifiers)
 	. = ..()
 	if(panel_open) //Can't insert objects when its screwed open
 		return TRUE
@@ -205,7 +205,7 @@ ABSTRACT_TYPE(/obj/machinery/coffeemaker)
 		update_icon()
 		return TRUE //no afterattack
 
-/obj/machinery/coffeemaker/proc/try_brew_from_cartridge(mob/user)
+/obj/structure/machinery/coffeemaker/proc/try_brew_from_cartridge(mob/user)
 	if(!cartridge)
 		balloon_alert(user, "no coffee cartridge inserted!")
 		return FALSE
@@ -223,7 +223,7 @@ ABSTRACT_TYPE(/obj/machinery/coffeemaker)
 		return FALSE
 	return TRUE
 
-/obj/machinery/coffeemaker/proc/try_brew_from_beans(mob/user)
+/obj/structure/machinery/coffeemaker/proc/try_brew_from_beans(mob/user)
 	if(coffee_amount <= 0)
 		balloon_alert(user, "no coffee beans added!")
 		return FALSE
@@ -238,7 +238,7 @@ ABSTRACT_TYPE(/obj/machinery/coffeemaker)
 		return FALSE
 	return TRUE
 
-/obj/machinery/coffeemaker/ui_interact(mob/user)
+/obj/structure/machinery/coffeemaker/ui_interact(mob/user)
 	. = ..()
 	if(brewing)
 		return
@@ -301,15 +301,15 @@ ABSTRACT_TYPE(/obj/machinery/coffeemaker)
 		if("Take Creamer")
 			take_creamer(user)
 
-/obj/machinery/coffeemaker/proc/eject_pot(mob/user)
+/obj/structure/machinery/coffeemaker/proc/eject_pot(mob/user)
 	if(coffeepot)
 		replace_pot(user)
 
-/obj/machinery/coffeemaker/proc/eject_cartridge(mob/user)
+/obj/structure/machinery/coffeemaker/proc/eject_cartridge(mob/user)
 	if(cartridge)
 		replace_cartridge(user)
 
-/obj/machinery/coffeemaker/proc/take_cup(mob/user)
+/obj/structure/machinery/coffeemaker/proc/take_cup(mob/user)
 	if(!coffee_cups) //shouldn't happen, but we all know how stuff manages to break
 		balloon_alert(user, "no cups left!")
 		return
@@ -318,7 +318,7 @@ ABSTRACT_TYPE(/obj/machinery/coffeemaker)
 	coffee_cups--
 	update_icon()
 
-/obj/machinery/coffeemaker/proc/take_sugar(mob/user)
+/obj/structure/machinery/coffeemaker/proc/take_sugar(mob/user)
 	if(!sugar_packs)
 		balloon_alert(user, "no sugar left!")
 		return
@@ -327,7 +327,7 @@ ABSTRACT_TYPE(/obj/machinery/coffeemaker)
 	sugar_packs--
 	update_icon()
 
-/obj/machinery/coffeemaker/proc/take_sweetener(mob/user)
+/obj/structure/machinery/coffeemaker/proc/take_sweetener(mob/user)
 	if(!sugar_packs)
 		balloon_alert(user, "no sweetener left!")
 		return
@@ -336,7 +336,7 @@ ABSTRACT_TYPE(/obj/machinery/coffeemaker)
 	sweetener_packs--
 	update_icon()
 
-/obj/machinery/coffeemaker/proc/take_creamer(mob/user)
+/obj/structure/machinery/coffeemaker/proc/take_creamer(mob/user)
 	if(!creamer_packs)
 		balloon_alert(user, "no creamer left!")
 		return
@@ -345,7 +345,7 @@ ABSTRACT_TYPE(/obj/machinery/coffeemaker)
 	creamer_packs--
 	update_icon()
 
-/obj/machinery/coffeemaker/proc/replace_cartridge(mob/living/user, obj/item/coffee_cartridge/new_cartridge)
+/obj/structure/machinery/coffeemaker/proc/replace_cartridge(mob/living/user, obj/item/coffee_cartridge/new_cartridge)
 	if(!user)
 		return FALSE
 	if(cartridge)
@@ -355,7 +355,7 @@ ABSTRACT_TYPE(/obj/machinery/coffeemaker)
 	update_icon()
 	return TRUE
 
-/obj/machinery/coffeemaker/proc/operate_for(time, silent = FALSE)
+/obj/structure/machinery/coffeemaker/proc/operate_for(time, silent = FALSE)
 	brewing = TRUE
 	//if(!silent)
 		//playsound(src, 'sound/machines/coffeemaker_brew.ogg', 20, vary = TRUE)
@@ -363,11 +363,11 @@ ABSTRACT_TYPE(/obj/machinery/coffeemaker)
 	//use_energy(active_power_usage * time / (1 SECONDS)) // .1 needed here to convert time (in deciseconds) to seconds such that watts * seconds = joules
 	addtimer(CALLBACK(src, PROC_REF(stop_operating)), time / speed)
 
-/obj/machinery/coffeemaker/proc/stop_operating()
+/obj/structure/machinery/coffeemaker/proc/stop_operating()
 	brewing = FALSE
 	//toggle_steam()
 
-/obj/machinery/coffeemaker/proc/brew_from_cartridge(user)
+/obj/structure/machinery/coffeemaker/proc/brew_from_cartridge(user)
 	power_change()
 	if(!try_brew_from_cartridge(user))
 		return
@@ -378,7 +378,7 @@ ABSTRACT_TYPE(/obj/machinery/coffeemaker)
 	cartridge.charges--
 	update_icon()
 
-/obj/machinery/coffeemaker/proc/brew_from_beans(user)
+/obj/structure/machinery/coffeemaker/proc/brew_from_beans(user)
 	power_change()
 	if(!try_brew_from_beans(user))
 		return
@@ -393,10 +393,9 @@ ABSTRACT_TYPE(/obj/machinery/coffeemaker)
 
 	update_icon()
 
-/obj/machinery/coffeemaker/cartridge/standard
+/obj/structure/machinery/coffeemaker/cartridge/standard
 	name = "coffeemaker"
-	desc = "A Modello 4 Coffeemaker that brews coffee and holds it at the perfect temperature of 90° Celcius. Made by Piccionaia Home Appliances, a known subsidiary of Getmore Corporation."
-	initial_cartridge = /obj/item/coffee_cartridge
+	desc = "A Modello 3 Coffeemaker that brews coffee and holds it at the perfect temperature of 90° Celcius. Made by Piccionaia Home Appliances, a known subsidiary of Getmore Corporation."
 
 //Coffee Cartridges: like toner, but for your coffee!
 ABSTRACT_TYPE(/obj/item/coffee_cartridge)
@@ -456,18 +455,8 @@ ABSTRACT_TYPE(/obj/item/coffee_cartridge)
 	desc = "A hot chocolate cartridge manufactured by Piccionaia Coffee, for use with the Modello 3 system."
 	drink_type = list(/singleton/reagent/drink/hot_coco = 120)
 
-//The Piccionaia Modello 3 coffeemaker, common
-/obj/machinery/coffeemaker/piccionaia
-	name = "\improper Piccionaia Modello 3 coffeemaker"
-	desc = "A Modello 3 Coffeemaker that brews coffee and holds it at the perfect temperature of 90° Celcius. Made by Piccionaia Home Appliances, a known subsidiary of Getmore Corporation."
-	initial_cartridge = /obj/item/coffee_cartridge/standard
-
-//Piccionaia Modello 3 coffeemaker, but spawns with hot cocoa cartridge
-/obj/machinery/coffeemaker/piccionaia/hot_cocoa
-	initial_cartridge = /obj/item/coffee_cartridge/hot_coco
-
 //A pirated version of the Piccionaia Modello 3 coffeemaker. Meant for anti-corporate usage.
-/obj/machinery/coffeemaker/pirate
+/obj/structure/machinery/coffeemaker/cartridge/pirate
 	name = "pirated Modello 3 coffeemaker"
 	desc = "A pirated Modello 3 Coffeemaker that brews coffee and holds it at the perfect temperature of 90° Celcius. Appears to be a knock-off of Getmore's Piccionaia brand."
 	initial_cartridge = /obj/item/coffee_cartridge/standard
