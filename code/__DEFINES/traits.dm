@@ -122,6 +122,7 @@
 #define TRAIT_GENERIC "generic"
 #define GENERIC_ITEM_TRAIT "generic_item"
 #define DISABILITY_TRAIT "disability"
+#define TRAIT_SOURCE_SPECIES "species"
 
 #define TRAIT_SOURCE_INHERENT "t_s_inherent"
 #define TRAIT_SOURCE_FLOORING "t_s_flooring"

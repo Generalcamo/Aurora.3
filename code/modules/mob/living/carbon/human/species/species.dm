@@ -680,6 +680,9 @@
 						SPAN_NOTICE("You tap [target] to get [target.get_pronoun("his")] attention!"))
 
 /datum/species/proc/remove_inherent_verbs(var/mob/living/carbon/human/H)
+	for(var/trait in inherent_traits)
+		REMOVE_TRAIT(H, trait, TRAIT_SOURCE_SPECIES)
+
 	if(inherent_verbs)
 		for(var/verb_path in inherent_verbs)
 			remove_verb(H, verb_path)
@@ -727,9 +730,8 @@
 		H.pronouns = H.gender
 	if(has_psionics)
 		H.set_psi_rank(has_psionics)
-	if(length(inherent_traits))
-		for(var/trait_path in inherent_traits)
-			ADD_TRAIT(H, trait_path)
+	for(var/trait in inherent_traits)
+		ADD_TRAIT(H, trait, TRAIT_SOURCE_SPECIES)
 
 
 	if(length(species_components))

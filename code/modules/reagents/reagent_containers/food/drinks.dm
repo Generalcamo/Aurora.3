@@ -334,6 +334,11 @@ ABSTRACT_TYPE(/obj/item/reagent_containers/food/drinks/takeaway_cup)
 	///Whether the lid is open or not
 	var/lid_open = FALSE
 
+/obj/item/reagent_containers/food/drinks/takeaway_cup/Initialize(mapload)
+	. = ..()
+	if(!lid_open)
+		atom_flags &= ~ATOM_FLAG_OPEN_CONTAINER
+
 /obj/item/reagent_containers/food/drinks/takeaway_cup/feedback_hints(mob/user, distance, is_adjacent)
 	. += ..()
 	. += "Order: [details["Order"]]"
@@ -370,8 +375,10 @@ ABSTRACT_TYPE(/obj/item/reagent_containers/food/drinks/takeaway_cup)
 	return
 
 /obj/item/reagent_containers/food/drinks/takeaway_cup/AltClick(mob/user)
-	. = ..()
+	if(use_check_and_message(user))
+		return TRUE
 	lid_open = !lid_open
+	atom_flags ^= ATOM_FLAG_OPEN_CONTAINER
 	update_icon()
 	return TRUE
 
@@ -381,6 +388,7 @@ ABSTRACT_TYPE(/obj/item/reagent_containers/food/drinks/takeaway_cup)
 
 /obj/item/reagent_containers/food/drinks/takeaway_cup_idris
 	parent_type = /obj/item/reagent_containers/food/drinks/takeaway_cup/idris
+	lid_open = TRUE
 
 /obj/item/reagent_containers/food/drinks/takeaway_cup/idris/open
 	lid_open = TRUE

@@ -16,19 +16,21 @@ ABSTRACT_TYPE(/obj/structure/machinery/coffeemaker)
 
 	// Generic coffee maker vars, determining storage of condiments and cups
 	/// The number of cups left
-	var/coffee_cups = 15
+	var/coffee_cups = 0
 	var/max_coffee_cups = 15
 	///The type of coffee cup to store, by default, in the coffee machine
 	var/initial_cup = /obj/item/reagent_containers/food/drinks/takeaway_cup/nanotrasen
 	/// The amount of sugar packets left
-	var/sugar_packs = 10
+	var/sugar_packs = 0
 	var/max_sugar_packs = 10
 	/// The amount of sweetener packets left
-	var/sweetener_packs = 10
+	var/sweetener_packs = 0
 	var/max_sweetener_packs = 10
 	/// The amount of creamer packets left
-	var/creamer_packs = 10
+	var/creamer_packs = 0
 	var/max_creamer_packs = 10
+	/// Returned supplies retain their item state. Stock counters track the machine's initial reserve.
+	var/list/returned_supplies = list()
 
 	//Cartridge Coffee Vars
 	/// The coffee cartridge to make coffee from. In the future, coffee grounds are like printer ink.
@@ -58,13 +60,16 @@ ABSTRACT_TYPE(/obj/structure/machinery/coffeemaker)
 	. = ..()
 	if(mapload)
 		coffeepot = new /obj/item/reagent_containers/glass/beaker/pitcher(src)
-		if(initial_cartridge)
-			cartridge = new initial_cartridge(src)
+	if(initial_cartridge)
+		cartridge = new initial_cartridge(src)
+	if(coffeepot || cartridge)
+		update_icon()
 
 /obj/structure/machinery/coffeemaker/Destroy()
 	QDEL_NULL(coffeepot)
 	QDEL_NULL(cartridge)
 	QDEL_LIST(coffee_beans)
+	QDEL_LIST(returned_supplies)
 	return ..()
 
 /obj/structure/machinery/coffeemaker/Exited(atom/movable/gone, direction)
@@ -75,6 +80,8 @@ ABSTRACT_TYPE(/obj/structure/machinery/coffeemaker)
 	if(gone == cartridge)
 		cartridge = null
 		update_icon()
+	if(!QDELETED(src))
+		returned_supplies -= gone
 	if(gone in coffee_beans)
 		coffee_beans -= gone
 		update_icon()
@@ -107,12 +114,6 @@ ABSTRACT_TYPE(/obj/structure/machinery/coffeemaker)
 	update_icon()
 	return TRUE
 
-/obj/structure/machinery/coffeemaker/RefreshParts()
-	. = ..()
-	speed = 0
-	//for(var/datum/stock_part/micro_laser/laser in component_parts)
-	//	speed += laser.rating
-
 /obj/structure/machinery/coffeemaker/attack_hand(mob/user)
 	. = ..()
 	if (.)
@@ -137,64 +138,24 @@ ABSTRACT_TYPE(/obj/structure/machinery/coffeemaker)
 		update_icon()
 		return TRUE //no afterattack
 
-	if (istype(attacking_item, /obj/item/reagent_containers/food/drinks/takeaway_cup) && !is_abstract(attacking_item) && attacking_item.is_open_container())
+	if(istype(attacking_item, /obj/item/reagent_containers/food/drinks/takeaway_cup) && !is_abstract(attacking_item))
 		var/obj/item/reagent_containers/food/drinks/takeaway_cup/new_cup = attacking_item
 		if(!istype(new_cup, initial_cup))
 			balloon_alert(user, "brand conflict detected!")
-			return
+			return TRUE
 		if(new_cup.reagents.total_volume > 0)
 			balloon_alert(user, "the cup must be empty!")
-			return
-		if(coffee_cups >= max_coffee_cups)
-			balloon_alert(user, "the cup holder is full!")
-			return
-		user.remove_from_mob(new_cup)
-		new_cup.forceMove(src)
-		coffee_cups++
-		update_icon()
-		return TRUE //no afterattack
+			return TRUE
+		return restock_supply(user, new_cup, initial_cup, coffee_cups, max_coffee_cups)
 
-	if (istype(attacking_item, /obj/item/reagent_containers/food/condiment/small/packet/sugar))
-		var/obj/item/reagent_containers/food/condiment/small/packet/sugar/new_pack = attacking_item
-		if(new_pack.reagents.total_volume < new_pack.reagents.maximum_volume)
-			balloon_alert(user, "the pack must be full!")
-			return
-		if(sugar_packs >= max_sugar_packs)
-			balloon_alert(user, "the sugar compartment is full!")
-			return
-		user.remove_from_mob(new_pack)
-		new_pack.forceMove(src)
-		sugar_packs++
-		update_icon()
-		return TRUE //no afterattack
+	if(istype(attacking_item, /obj/item/reagent_containers/food/condiment/small/packet/sugar))
+		return restock_packet(user, attacking_item, /obj/item/reagent_containers/food/condiment/small/packet/sugar, sugar_packs, max_sugar_packs)
 
-	if (istype(attacking_item, /obj/item/reagent_containers/food/condiment/small/packet/cream))
-		var/obj/item/reagent_containers/food/condiment/small/packet/cream/new_pack = attacking_item
-		if(new_pack.reagents.total_volume < new_pack.reagents.maximum_volume)
-			balloon_alert(user, "the pack must be full!")
-			return
-		if(creamer_packs >= max_creamer_packs)
-			balloon_alert(user, "the creamer compartment is full!")
-			return
-		user.remove_from_mob(new_pack)
-		new_pack.forceMove(src)
-		creamer_packs++
-		update_icon()
-		return TRUE //no afterattack
+	if(istype(attacking_item, /obj/item/reagent_containers/food/condiment/small/packet/phenyltame))
+		return restock_packet(user, attacking_item, /obj/item/reagent_containers/food/condiment/small/packet/phenyltame, sweetener_packs, max_sweetener_packs)
 
-	if (istype(attacking_item, /obj/item/reagent_containers/food/condiment/small/packet/phenyltame))
-		var/obj/item/reagent_containers/food/condiment/small/packet/phenyltame/new_pack = attacking_item
-		if(new_pack.reagents.total_volume < new_pack.reagents.maximum_volume)
-			balloon_alert(user, "the pack must be full!")
-			return
-		else if(sweetener_packs >= max_sweetener_packs)
-			balloon_alert(user, "the sweetener compartment is full!")
-			return
-		user.remove_from_mob(new_pack)
-		new_pack.forceMove(src)
-		sweetener_packs++
-		update_icon()
-		return TRUE //no afterattack
+	if(istype(attacking_item, /obj/item/reagent_containers/food/condiment/small/packet/cream))
+		return restock_packet(user, attacking_item, /obj/item/reagent_containers/food/condiment/small/packet/cream, creamer_packs, max_creamer_packs)
 
 	if (istype(attacking_item, /obj/item/coffee_cartridge) && !(is_abstract(attacking_item)))
 		var/obj/item/coffee_cartridge/new_cartridge = attacking_item
@@ -205,12 +166,8 @@ ABSTRACT_TYPE(/obj/structure/machinery/coffeemaker)
 		update_icon()
 		return TRUE //no afterattack
 
-/obj/structure/machinery/coffeemaker/proc/try_brew_from_cartridge(mob/user)
-	if(!cartridge)
-		balloon_alert(user, "no coffee cartridge inserted!")
-		return FALSE
-	if(cartridge.charges < 1)
-		balloon_alert(user, "coffee cartridge empty!")
+/obj/structure/machinery/coffeemaker/proc/try_brew(mob/user)
+	if(brewing)
 		return FALSE
 	if(!coffeepot)
 		balloon_alert(user, "no coffeepot inside!")
@@ -224,17 +181,10 @@ ABSTRACT_TYPE(/obj/structure/machinery/coffeemaker)
 	return TRUE
 
 /obj/structure/machinery/coffeemaker/proc/try_brew_from_beans(mob/user)
+	if(!try_brew(user))
+		return FALSE
 	if(coffee_amount <= 0)
 		balloon_alert(user, "no coffee beans added!")
-		return FALSE
-	if(!coffeepot)
-		balloon_alert(user, "no coffeepot inside!")
-		return FALSE
-	if(stat & (NOPOWER|BROKEN) )
-		balloon_alert(user, "machine unpowered!")
-		return FALSE
-	if(coffeepot.reagents.total_volume >= coffeepot.reagents.maximum_volume)
-		balloon_alert(user, "the coffeepot is already full!")
 		return FALSE
 	return TRUE
 
@@ -253,16 +203,16 @@ ABSTRACT_TYPE(/obj/structure/machinery/coffeemaker)
 
 	options["Brew"] = radial_brew //brew is always available as an option, when the machine is unable to brew the player is told by balloon alerts whats exactly wrong
 
-	if(coffee_cups > 0)
+	if(coffee_cups || count_returned_supplies(initial_cup))
 		options["Take Cup"] = radial_take_cup
 
-	if(sugar_packs > 0)
+	if(sugar_packs || count_returned_supplies(/obj/item/reagent_containers/food/condiment/small/packet/sugar))
 		options["Take Sugar"] = radial_take_sugar
 
-	if(sweetener_packs > 0)
+	if(sweetener_packs || count_returned_supplies(/obj/item/reagent_containers/food/condiment/small/packet/phenyltame))
 		options["Take Sweetener"] = radial_take_sweetener
 
-	if(creamer_packs > 0)
+	if(creamer_packs || count_returned_supplies(/obj/item/reagent_containers/food/condiment/small/packet/cream))
 		options["Take Creamer"] = radial_take_creamer
 
 	if(isAI(user))
@@ -277,10 +227,9 @@ ABSTRACT_TYPE(/obj/structure/machinery/coffeemaker)
 	if(length(options) == 1)
 		choice = options[1]
 	else
-		choice = show_radial_menu(user, src, options)
-//require_near = !HAS_SILICON_ACCESS(user)
+		choice = show_radial_menu(user, src, options, require_near = !isAI(user))
 	// post choice verification
-	if(brewing || (isAI(user) && stat & NOPOWER))
+	if(brewing || (isAI(user) ? (stat & NOPOWER) : !in_range(src, user)))
 		return
 
 	switch(choice)
@@ -309,41 +258,63 @@ ABSTRACT_TYPE(/obj/structure/machinery/coffeemaker)
 	if(cartridge)
 		replace_cartridge(user)
 
-/obj/structure/machinery/coffeemaker/proc/take_cup(mob/user)
-	if(!coffee_cups) //shouldn't happen, but we all know how stuff manages to break
-		balloon_alert(user, "no cups left!")
-		return
-	var/obj/item/new_cup = new initial_cup(get_turf(src))
-	user.put_in_hands(new_cup)
-	coffee_cups--
+/obj/structure/machinery/coffeemaker/proc/count_returned_supplies(supply_type)
+	. = 0
+	for(var/obj/item/supply as anything in returned_supplies)
+		if(istype(supply, supply_type))
+			.++
+
+/obj/structure/machinery/coffeemaker/proc/restock_supply(mob/user, obj/item/supply, supply_type, reserve, capacity)
+	if(reserve + count_returned_supplies(supply_type) >= capacity)
+		balloon_alert(user, "compartment full!")
+		return TRUE
+	if(!user.unEquip(supply, target = src) || supply.loc != src)
+		return TRUE
+	returned_supplies += supply
 	update_icon()
+	return TRUE
+
+/obj/structure/machinery/coffeemaker/proc/restock_packet(mob/user, obj/item/reagent_containers/food/condiment/small/packet/pack, supply_type, reserve, capacity)
+	if(!length(pack.reagents.reagent_volumes))
+		balloon_alert(user, "the pack must be full!")
+		return TRUE
+	var/expected_volume = 0
+	for(var/reagent_type in pack.reagents_to_add)
+		var/amount = pack.reagents_to_add[reagent_type]
+		var/stored_amount = pack.reagents.reagent_volumes[reagent_type]
+		if(!stored_amount || stored_amount < amount)
+			balloon_alert(user, "the pack must be full!")
+			return TRUE
+		expected_volume += amount
+	if(pack.reagents.total_volume != expected_volume)
+		balloon_alert(user, "the pack has been refilled!")
+		return TRUE
+	return restock_supply(user, pack, supply_type, reserve, capacity)
+
+/// Dispense a returned item first. Return the remaining reserve for this supply.
+/obj/structure/machinery/coffeemaker/proc/dispense_supply(mob/user, supply_type, reserve, empty_message)
+	var/obj/item/supply = locate(supply_type) in returned_supplies
+	if(!supply)
+		if(!reserve)
+			balloon_alert(user, empty_message)
+			return reserve
+		supply = new supply_type(get_turf(src))
+		reserve--
+	user.put_in_hands(supply)
+	update_icon()
+	return reserve
+
+/obj/structure/machinery/coffeemaker/proc/take_cup(mob/user)
+	coffee_cups = dispense_supply(user, initial_cup, coffee_cups, "no cups left!")
 
 /obj/structure/machinery/coffeemaker/proc/take_sugar(mob/user)
-	if(!sugar_packs)
-		balloon_alert(user, "no sugar left!")
-		return
-	var/obj/item/reagent_containers/food/condiment/small/packet/sugar/new_pack = new(get_turf(src))
-	user.put_in_hands(new_pack)
-	sugar_packs--
-	update_icon()
+	sugar_packs = dispense_supply(user, /obj/item/reagent_containers/food/condiment/small/packet/sugar, sugar_packs, "no sugar left!")
 
 /obj/structure/machinery/coffeemaker/proc/take_sweetener(mob/user)
-	if(!sugar_packs)
-		balloon_alert(user, "no sweetener left!")
-		return
-	var/obj/item/reagent_containers/food/condiment/small/packet/phenyltame/new_pack = new(get_turf(src))
-	user.put_in_hands(new_pack)
-	sweetener_packs--
-	update_icon()
+	sweetener_packs = dispense_supply(user, /obj/item/reagent_containers/food/condiment/small/packet/phenyltame, sweetener_packs, "no sweetener left!")
 
 /obj/structure/machinery/coffeemaker/proc/take_creamer(mob/user)
-	if(!creamer_packs)
-		balloon_alert(user, "no creamer left!")
-		return
-	var/obj/item/reagent_containers/food/condiment/small/packet/cream/new_pack = new(get_turf(src))
-	user.put_in_hands(new_pack)
-	creamer_packs--
-	update_icon()
+	creamer_packs = dispense_supply(user, /obj/item/reagent_containers/food/condiment/small/packet/cream, creamer_packs, "no creamer left!")
 
 /obj/structure/machinery/coffeemaker/proc/replace_cartridge(mob/living/user, obj/item/coffee_cartridge/new_cartridge)
 	if(!user)
@@ -367,16 +338,9 @@ ABSTRACT_TYPE(/obj/structure/machinery/coffeemaker)
 	brewing = FALSE
 	//toggle_steam()
 
-/obj/structure/machinery/coffeemaker/proc/brew_from_cartridge(user)
+/obj/structure/machinery/coffeemaker/proc/brew(mob/user)
 	power_change()
-	if(!try_brew_from_cartridge(user))
-		return
-	operate_for(brew_time)
-	for(var/drink as anything in cartridge.drink_type)
-		var/amount = cartridge.drink_type[drink]
-		coffeepot.reagents.add_reagent(drink, amount, temperature = STANDARD_COFFEE_TEMPERATURE)
-	cartridge.charges--
-	update_icon()
+	return try_brew(user)
 
 /obj/structure/machinery/coffeemaker/proc/brew_from_beans(user)
 	power_change()
@@ -392,6 +356,30 @@ ABSTRACT_TYPE(/obj/structure/machinery/coffeemaker)
 
 
 	update_icon()
+
+ABSTRACT_TYPE(/obj/structure/machinery/coffeemaker/cartridge)
+
+/obj/structure/machinery/coffeemaker/cartridge/try_brew(mob/user)
+	if(!..())
+		return FALSE
+	if(!cartridge)
+		balloon_alert(user, "no coffee cartridge inserted!")
+		return FALSE
+	if(cartridge.charges < 1)
+		balloon_alert(user, "coffee cartridge empty!")
+		return FALSE
+	return TRUE
+
+/obj/structure/machinery/coffeemaker/cartridge/brew(mob/user)
+	if(!..())
+		return FALSE
+	operate_for(brew_time)
+	for(var/drink as anything in cartridge.drink_type)
+		var/amount = cartridge.drink_type[drink]
+		coffeepot.reagents.add_reagent(drink, amount, temperature = STANDARD_COFFEE_TEMPERATURE)
+	cartridge.charges--
+	update_icon()
+	return TRUE
 
 /obj/structure/machinery/coffeemaker/cartridge/standard
 	name = "coffeemaker"
@@ -459,7 +447,11 @@ ABSTRACT_TYPE(/obj/item/coffee_cartridge)
 /obj/structure/machinery/coffeemaker/cartridge/pirate
 	name = "pirated Modello 3 coffeemaker"
 	desc = "A pirated Modello 3 Coffeemaker that brews coffee and holds it at the perfect temperature of 90° Celcius. Appears to be a knock-off of Getmore's Piccionaia brand."
-	initial_cartridge = /obj/item/coffee_cartridge/standard
+	initial_cartridge = /obj/item/coffee_cartridge/generic
+	coffee_cups = 15
+	sugar_packs = 10
+	sweetener_packs = 10
+	creamer_packs = 10
 	// It's a knock-off, so it won't be as good at brewing
 	brew_time = 25 SECONDS
 
