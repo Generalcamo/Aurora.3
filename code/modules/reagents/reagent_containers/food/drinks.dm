@@ -97,7 +97,7 @@ If you add a drink with an empty icon sprite, ensure it is in the same folder, e
 	return 0
 
 /obj/item/reagent_containers/food/drinks/standard_feed_mob(var/mob/user, var/mob/target)
-	if(!is_open_container())
+	if(!is_open_container() && !can_drink_while_closed)
 		to_chat(user, SPAN_NOTICE("You need to open \the [src]!"))
 		return 1
 	return ..()
@@ -326,6 +326,7 @@ ABSTRACT_TYPE(/obj/item/reagent_containers/food/drinks/takeaway_cup)
 	drop_sound = 'sound/items/drop/papercup.ogg'
 	pickup_sound = 'sound/items/pickup/papercup.ogg'
 	possible_transfer_amounts = null
+	can_drink_while_closed = TRUE
 	volume = 50
 	filling_states = "30;60;100"
 	/// A standard serving leaves room in the cup for milk, sugar, and other extras.

@@ -1044,6 +1044,8 @@ ABSTRACT_TYPE(/obj/structure/machinery/vending)
 	return nearest
 
 /// To be overriden if vended out products need any post-processing, setting its vars.
+/// Called by `vend_product`.
+/// `vended` is the item that is being vended out.
 /// The customer is optional for vend events such as unsolicited samples.
 /obj/structure/machinery/vending/proc/vended_product_post(obj/vended, mob/user)
 	return

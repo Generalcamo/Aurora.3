@@ -8,6 +8,8 @@
 	var/amount_per_transfer_from_this = 5
 	var/possible_transfer_amounts = list(5,10,15,25,30)
 	var/volume = 30
+	/// Whether the container's lid allows sipping while it is closed to reagent transfers.
+	var/can_drink_while_closed = FALSE
 	var/filling_states				// List of percentages full that have icons
 	var/accuracy = 1
 	var/fragile = 0        // If nonzero, above what force do we shatter?
@@ -116,9 +118,11 @@
 		return ..()
 
 /obj/item/reagent_containers/afterattack(var/atom/target, var/mob/user, var/proximity, var/params)
-	if(!proximity || (!is_open_container() && !is_pour_container()))
+	if(!proximity || is_type_in_list(target, can_be_placed_into))
 		return
-	if(is_type_in_list(target,can_be_placed_into))
+	if(!is_open_container() && !is_pour_container())
+		if(can_drink_while_closed)
+			return standard_feed_mob(user, target)
 		return
 	if(standard_feed_mob(user,target))
 		return
