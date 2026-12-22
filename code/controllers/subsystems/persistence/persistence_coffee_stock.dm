@@ -1,6 +1,6 @@
 /singleton/persistent_type/generic/horizon_coffee_stock
 	title = "Horizon coffee station stock"
-	description = "Supply stock and coffee cartridges left in mapped coffeemakers and cartridge racks."
+	description = "Supplies, pitchers, cartridges, and dried coffee beans left in mapped coffee fixtures."
 	requires_attribute = TRUE
 	/// Retention for stock tied to a mapped coffee fixture.
 	var/const/stock_expiration_days = 7

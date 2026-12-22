@@ -1,5 +1,3 @@
-///Amount of coffee beans that can fit inside the Idris coffeemaker
-#define BEAN_CAPACITY 10
 ///Standard temperature of coffee made by the coffee machines. About 90° Celcius
 #define STANDARD_COFFEE_TEMPERATURE 363.15
 
@@ -9,6 +7,7 @@ ABSTRACT_TYPE(/obj/structure/machinery/coffeemaker)
 	desc = "A Modello 3 Coffeemaker that brews coffee and holds it at the perfect temperature of 90° Celcius."
 	icon = 'icons/obj/machinery/coffeemaker.dmi'
 	icon_state = "coffeemaker_nopot_nocart"
+	var/pitcher_overlay_prefix = "coffeemaker_pot"
 	var/obj/item/reagent_containers/glass/beaker/pitcher/coffeepot = null
 	var/brewing = FALSE
 	var/brew_time = 20 SECONDS
@@ -34,6 +33,7 @@ ABSTRACT_TYPE(/obj/structure/machinery/coffeemaker)
 
 	/// Whether a mapped instance of this coffee maker should persist its normal stock between rounds.
 	var/persistent_stock = FALSE
+	var/persistent_stock_hint = "This coffee maker's supplies, installed cartridge and remaining charges, and empty pitcher carry over between rounds aboard the SCCV Horizon."
 	/// Original map identity used to associate this machine with its persistent stock.
 	var/tmp/persistent_stock_id
 	/// Saved stock supplied by the persistence type before atom initialization.
@@ -45,16 +45,7 @@ ABSTRACT_TYPE(/obj/structure/machinery/coffeemaker)
 	/// The type path to instantiate for the coffee cartridge the device initially comes with, eg. /obj/item/coffee_cartridge
 	var/initial_cartridge = null
 
-	//Grinder Coffee Vars
-	/// Current amount of coffee beans stored
-	var/coffee_amount = 0
-	///Maximum amount of coffee beans stored
-	var/max_coffee_amount = 0
-	/// List of coffee bean objects are stored
-	var/list/coffee_beans = list()
-
 	//STATIC UI VARIABLES
-	var/static/radial_examine = image(icon = 'icons/mob/screen/radial.dmi', icon_state = "radial_examine")
 	var/static/radial_brew = image(icon = 'icons/mob/screen/radial_coffee.dmi', icon_state = "radial_brew")
 	var/static/radial_eject_pot = image(icon = 'icons/mob/screen/radial_coffee.dmi', icon_state = "radial_eject_pot")
 	var/static/radial_eject_cartridge = image(icon = 'icons/mob/screen/radial_coffee.dmi', icon_state = "radial_eject_cartridge")
@@ -81,8 +72,7 @@ ABSTRACT_TYPE(/obj/structure/machinery/coffeemaker)
 		cartridge = new initial_cartridge(src)
 	if(pitcher_type)
 		coffeepot = new pitcher_type(src)
-	if(coffeepot || cartridge)
-		update_icon()
+	update_icon()
 
 /obj/structure/machinery/coffeemaker/proc/save_stock()
 	return list(
@@ -109,7 +99,6 @@ ABSTRACT_TYPE(/obj/structure/machinery/coffeemaker)
 /obj/structure/machinery/coffeemaker/Destroy()
 	QDEL_NULL(coffeepot)
 	QDEL_NULL(cartridge)
-	QDEL_LIST(coffee_beans)
 	QDEL_LIST(returned_supplies)
 	return ..()
 
@@ -123,14 +112,10 @@ ABSTRACT_TYPE(/obj/structure/machinery/coffeemaker)
 		update_icon()
 	if(!QDELETED(src))
 		returned_supplies -= gone
-	if(gone in coffee_beans)
-		coffee_beans -= gone
-		update_icon()
 
 /obj/structure/machinery/coffeemaker/get_persistence_hint()
 	if(persistent_stock_id)
-		var/singleton/persistent_type/generic/horizon_coffee_stock/persistence = GET_SINGLETON(/singleton/persistent_type/generic/horizon_coffee_stock)
-		return persistence_hint("This coffee maker's supplies, installed cartridge and remaining charges, and empty pitcher carry over between rounds aboard the SCCV Horizon.", persistence.stock_expiration_days, refreshes_each_round = TRUE)
+		return persistence_hint(persistent_stock_hint, /singleton/persistent_type/generic/horizon_coffee_stock::stock_expiration_days, refreshes_each_round = TRUE)
 	return ..()
 
 /obj/structure/machinery/coffeemaker/update_icon()
@@ -143,11 +128,11 @@ ABSTRACT_TYPE(/obj/structure/machinery/coffeemaker)
 	. = list()
 	if(coffeepot)
 		if(istype(coffeepot, /obj/item/reagent_containers/glass/beaker/pitcher/bluespace))
-			. += "coffeemaker_pot_bluespace"
+			. += "[pitcher_overlay_prefix]_bluespace"
 		else
-			. += "coffeemaker_pot_[coffeepot.reagents.total_volume ? "full" : "empty"]"
+			. += "[pitcher_overlay_prefix]_[coffeepot.reagents.total_volume ? "full" : "empty"]"
 	if(cartridge)
-		. += "coffeemaker_cartridge"
+		. += "coffeemaker_cartidge"
 	return .
 
 /obj/structure/machinery/coffeemaker/proc/replace_pot(mob/living/user, obj/item/reagent_containers/glass/beaker/pitcher/new_coffeepot)
@@ -173,7 +158,7 @@ ABSTRACT_TYPE(/obj/structure/machinery/coffeemaker)
 
 /obj/structure/machinery/coffeemaker/attackby(obj/item/attacking_item, mob/user, list/modifiers)
 	. = ..()
-	if(panel_open) //Can't insert objects when its screwed open
+	if(. || panel_open)
 		return TRUE
 
 	if (istype(attacking_item, /obj/item/reagent_containers/glass/beaker/pitcher) && !is_abstract(attacking_item) && attacking_item.is_open_container())
@@ -204,15 +189,6 @@ ABSTRACT_TYPE(/obj/structure/machinery/coffeemaker)
 	if(istype(attacking_item, /obj/item/reagent_containers/food/condiment/small/packet/cream))
 		return restock_packet(user, attacking_item, /obj/item/reagent_containers/food/condiment/small/packet/cream, creamer_packs, max_creamer_packs)
 
-	if (istype(attacking_item, /obj/item/coffee_cartridge) && !(is_abstract(attacking_item)))
-		var/obj/item/coffee_cartridge/new_cartridge = attacking_item
-		user.remove_from_mob(new_cartridge)
-		new_cartridge.forceMove(src)
-		replace_cartridge(user, new_cartridge)
-		balloon_alert(user, "added cartridge")
-		update_icon()
-		return TRUE //no afterattack
-
 /obj/structure/machinery/coffeemaker/proc/try_brew(mob/user)
 	if(brewing)
 		return FALSE
@@ -227,17 +203,9 @@ ABSTRACT_TYPE(/obj/structure/machinery/coffeemaker)
 		return FALSE
 	return TRUE
 
-/obj/structure/machinery/coffeemaker/proc/try_brew_from_beans(mob/user)
-	if(!try_brew(user))
-		return FALSE
-	if(coffee_amount <= 0)
-		balloon_alert(user, "no coffee beans added!")
-		return FALSE
-	return TRUE
-
 /obj/structure/machinery/coffeemaker/ui_interact(mob/user)
 	. = ..()
-	if(brewing)
+	if(brewing || (isAI(user) && (stat & NOPOWER)))
 		return
 
 	var/list/options = list()
@@ -262,15 +230,8 @@ ABSTRACT_TYPE(/obj/structure/machinery/coffeemaker)
 	if(creamer_packs || count_returned_supplies(/obj/item/reagent_containers/food/condiment/small/packet/cream))
 		options["Take Creamer"] = radial_take_creamer
 
-	if(isAI(user))
-		if(stat & NOPOWER)
-			return
-		options["Examine"] = radial_examine
-
 	var/choice
 
-	if(length(options) < 1)
-		return
 	if(length(options) == 1)
 		choice = options[1]
 	else
@@ -286,8 +247,6 @@ ABSTRACT_TYPE(/obj/structure/machinery/coffeemaker)
 			eject_pot(user)
 		if("Eject Cartridge")
 			eject_cartridge(user)
-		if("Examine")
-			examine(user)
 		if("Take Cup")
 			take_cup(user)
 		if("Take Sugar")
@@ -389,22 +348,16 @@ ABSTRACT_TYPE(/obj/structure/machinery/coffeemaker)
 	power_change()
 	return try_brew(user)
 
-/obj/structure/machinery/coffeemaker/proc/brew_from_beans(user)
-	power_change()
-	if(!try_brew_from_beans(user))
-		return
-	operate_for(brew_time)
-
-	// create a reference bean reagent list
-	var/list/reference_bean_reagents = list()
-	var/obj/item/food/grown/coffee/reference_bean = new /obj/item/food/grown/coffee(src)
-	for(var/datum/reagent/ref_bean_reagent as anything in reference_bean.reagents.reagent_list)
-		reference_bean_reagents += ref_bean_reagent.name
-
-
-	update_icon()
-
 ABSTRACT_TYPE(/obj/structure/machinery/coffeemaker/cartridge)
+
+/obj/structure/machinery/coffeemaker/cartridge/attackby(obj/item/attacking_item, mob/user, list/modifiers)
+	. = ..()
+	if(. || !istype(attacking_item, /obj/item/coffee_cartridge) || is_abstract(attacking_item))
+		return
+	if(user.unEquip(attacking_item, target = src) && attacking_item.loc == src)
+		replace_cartridge(user, attacking_item)
+		balloon_alert(user, "added cartridge")
+	return TRUE
 
 /obj/structure/machinery/coffeemaker/cartridge/try_brew(mob/user)
 	if(!..())
@@ -432,6 +385,141 @@ ABSTRACT_TYPE(/obj/structure/machinery/coffeemaker/cartridge)
 	name = "coffeemaker"
 	desc = "A Modello 3 Coffeemaker that brews coffee and holds it at the perfect temperature of 90° Celcius. Made by Piccionaia Home Appliances, a known subsidiary of Getmore Corporation."
 	persistent_stock = TRUE
+
+/obj/structure/machinery/coffeemaker/grinder
+	name = "Impressa coffeemaker"
+	desc = "A Piccionaia Impressa Modello 5 coffeemaker with a grinder for dried coffee beans."
+	icon_state = "coffeemaker_impressa"
+	pitcher_overlay_prefix = "pot"
+	brew_time = 15 SECONDS
+	persistent_stock = TRUE
+	persistent_stock_hint = "Dried beans, supplies, and the empty pitcher left in this coffee maker carry over between rounds aboard the SCCV Horizon."
+	var/bean_capacity = 10
+	var/list/obj/item/reagent_containers/food/snacks/grown/coffee_beans = list()
+
+/obj/structure/machinery/coffeemaker/grinder/Destroy()
+	QDEL_LIST(coffee_beans)
+	return ..()
+
+/obj/structure/machinery/coffeemaker/grinder/Exited(atom/movable/gone, direction)
+	. = ..()
+	if(!QDELETED(src) && gone in coffee_beans)
+		coffee_beans -= gone
+		update_icon()
+
+/obj/structure/machinery/coffeemaker/grinder/overlay_checks()
+	. = ..()
+	if(length(coffee_beans))
+		. += length(coffee_beans) >= 0.7 * bean_capacity ? "grinder_full" : "grinder_half"
+
+/obj/structure/machinery/coffeemaker/grinder/feedback_hints(mob/user, distance, is_adjacent)
+	. = ..()
+	. += SPAN_NOTICE("The hopper contains [length(coffee_beans)] of [bean_capacity] scoops of dried coffee beans.")
+
+/obj/structure/machinery/coffeemaker/grinder/attackby(obj/item/attacking_item, mob/user, list/modifiers)
+	. = ..()
+	if(. || !istype(attacking_item, /obj/item/reagent_containers/food/snacks/grown) || is_abstract(attacking_item))
+		return
+	var/obj/item/reagent_containers/food/snacks/grown/bean = attacking_item
+	if(!(bean.seed?.kitchen_tag in list("coffee", "richcoffee")))
+		return
+	if(!bean.dry)
+		balloon_alert(user, "the beans must be dried!")
+		return TRUE
+	if(!has_coffee_grounds(bean))
+		balloon_alert(user, "there are no grounds to brew!")
+		return TRUE
+	if(length(coffee_beans) >= bean_capacity)
+		balloon_alert(user, "the hopper is full!")
+		return TRUE
+	if(user.unEquip(bean, target = src) && bean.loc == src)
+		coffee_beans += bean
+		balloon_alert(user, "added coffee beans")
+		update_icon()
+	return TRUE
+
+/obj/structure/machinery/coffeemaker/grinder/proc/has_coffee_grounds(obj/item/reagent_containers/food/snacks/grown/bean)
+	return bean.reagents.has_reagent(/singleton/reagent/nutriment/coffeegrounds) || bean.reagents.has_reagent(/singleton/reagent/nutriment/darkcoffeegrounds)
+
+/obj/structure/machinery/coffeemaker/grinder/try_brew(mob/user)
+	if(!..())
+		return FALSE
+	if(!length(coffee_beans))
+		balloon_alert(user, "no coffee beans added!")
+		return FALSE
+	return TRUE
+
+/obj/structure/machinery/coffeemaker/grinder/brew(mob/user)
+	if(!..())
+		return FALSE
+	var/obj/item/reagent_containers/food/snacks/grown/bean = coffee_beans[1]
+	// Aurora's coffee and espresso recipes yield five units per unit of grounds.
+	var/grounds_yield = 5
+	var/datum/reagents/bean_reagents = bean.reagents
+	var/list/bean_volumes = bean_reagents.reagent_volumes
+	var/brew_volume = bean_reagents.total_volume
+	var/grounds_volume = bean_volumes[/singleton/reagent/nutriment/coffeegrounds] + bean_volumes[/singleton/reagent/nutriment/darkcoffeegrounds]
+	brew_volume += (grounds_yield - 1) * grounds_volume
+	if(brew_volume <= 0)
+		return FALSE
+	var/datum/reagents/pitcher_reagents = coffeepot.reagents
+	var/batch_scale = min(1, REAGENTS_FREE_SPACE(pitcher_reagents) / brew_volume)
+	operate_for(brew_time)
+	for(var/reagent_type in bean_volumes)
+		var/brew_reagent = reagent_type
+		var/amount = bean_volumes[reagent_type] * batch_scale
+		var/reagent_data
+		switch(reagent_type)
+			if(/singleton/reagent/nutriment/coffeegrounds)
+				brew_reagent = /singleton/reagent/drink/coffee
+				amount *= grounds_yield
+			if(/singleton/reagent/nutriment/darkcoffeegrounds)
+				brew_reagent = /singleton/reagent/drink/coffee/espresso
+				amount *= grounds_yield
+			else
+				reagent_data = LAZYACCESS(bean_reagents.reagent_data, reagent_type)
+		pitcher_reagents.add_reagent(brew_reagent, amount, reagent_data, safety = TRUE, temperature = STANDARD_COFFEE_TEMPERATURE)
+	pitcher_reagents.handle_reactions()
+	coffee_beans -= bean
+	qdel(bean)
+	update_icon()
+	return TRUE
+
+/obj/structure/machinery/coffeemaker/grinder/save_stock()
+	var/list/stock = ..()
+	var/list/saved_beans = list()
+	for(var/obj/item/reagent_containers/food/snacks/grown/bean as anything in coffee_beans)
+		var/list/volumes = list()
+		for(var/reagent_type in bean.reagents.reagent_volumes)
+			volumes["[reagent_type]"] = bean.reagents.reagent_volumes[reagent_type]
+		var/plant_name = bean.seed.kitchen_tag == "richcoffee" ? "rich coffee" : "coffee"
+		saved_beans += list(list("plant" = plant_name, "volumes" = volumes))
+	stock["beans"] = saved_beans
+	return stock
+
+/obj/structure/machinery/coffeemaker/grinder/restore_stock(list/stock)
+	..()
+	if(!islist(stock["beans"]))
+		return
+	for(var/list/saved_bean in stock["beans"])
+		if(length(coffee_beans) >= bean_capacity)
+			break
+		var/plant_name = saved_bean["plant"]
+		var/list/volumes = saved_bean["volumes"]
+		if(!(plant_name in list("coffee", "rich coffee")) || !islist(volumes))
+			continue
+		var/obj/item/reagent_containers/food/snacks/grown/bean = new(src, plant_name)
+		bean.on_dry()
+		bean.reagents.clear_reagents()
+		for(var/reagent_name in volumes)
+			var/reagent_type = text2path(reagent_name)
+			var/amount = volumes[reagent_name]
+			if(ispath(reagent_type, /singleton/reagent) && !is_abstract(reagent_type) && isnum(amount) && amount > 0)
+				bean.reagents.add_reagent(reagent_type, amount, safety = TRUE)
+		if(has_coffee_grounds(bean))
+			coffee_beans += bean
+		else
+			qdel(bean)
 
 //Coffee Cartridges: like toner, but for your coffee!
 ABSTRACT_TYPE(/obj/item/coffee_cartridge)
@@ -538,9 +626,8 @@ ABSTRACT_TYPE(/obj/item/coffee_cartridge)
 
 /obj/item/storage/box/coffee_cart_rack/get_persistence_hint()
 	if(persistent_stock_id)
-		var/singleton/persistent_type/generic/horizon_coffee_stock/persistence = GET_SINGLETON(/singleton/persistent_type/generic/horizon_coffee_stock)
-		return persistence_hint("Cartridges and their remaining charges carry over between rounds in this rack aboard the SCCV Horizon.", persistence.stock_expiration_days, refreshes_each_round = TRUE)
-	return persistence_hint("This rack and the cartridges inside it remain available between rounds when left aboard the SCCV Horizon.")
+		return persistence_hint("Cartridges and their remaining charges carry over between rounds in this rack aboard the SCCV Horizon.", /singleton/persistent_type/generic/horizon_coffee_stock::stock_expiration_days, refreshes_each_round = TRUE)
+	return ..()
 
 /obj/item/storage/box/coffee_cart_rack/persistent_objects_get_content()
 	return save_stock()
@@ -570,5 +657,4 @@ ABSTRACT_TYPE(/obj/item/coffee_cartridge)
 		restored_cartridge?.on_enter_storage(src)
 	update_icon()
 
-#undef BEAN_CAPACITY
 #undef STANDARD_COFFEE_TEMPERATURE
